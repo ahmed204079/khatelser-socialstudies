@@ -163,9 +163,9 @@
             <span>🖨️</span>
             <span>طباعة / PDF</span>
           </button>
-          <button type="button" onclick="openMasterModal()" class="bg-navy-800 hover:bg-navy-700 text-white border border-sky-400/40 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5">
+          <button type="button" onclick="openMasterModal()" class="bg-amber-300/20 hover:bg-amber-300/30 text-amber-200 border-2 border-amber-400 font-extrabold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5 shadow-sm">
             <span>⚙️</span>
-            <span>البيانات الأساسية</span>
+            <span>البيانات الأساسية (الموجهين والمدارس)</span>
           </button>
         </div>
       </div>
@@ -195,68 +195,69 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="applyJanuaryOfficialHolidays()" class="bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/40 px-3 py-1.5 rounded-xl text-xs font-bold transition">
-            🎉 تطبيق إجازات يناير الرسمية (7 و25 يناير)
+          <button type="button" onclick="applyJanuaryOfficialHolidays()" class="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+            ✝️ تطبيق أعياد يناير الرسمية
+          </button>
+          <button type="button" onclick="loadDecember2026Sample()" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+            📋 نموذج ديسمبر 2026
           </button>
           <button type="button" onclick="clearCurrentStageVisits()" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 px-3 py-1.5 rounded-xl text-xs font-bold transition">
-            🧹 تفريغ جدول المرحلة الحالية
-          </button>
-          <button type="button" onclick="loadDecember2026Sample()" class="bg-white/10 hover:bg-white/20 text-slate-200 border border-white/20 px-3 py-1.5 rounded-xl text-xs font-bold transition">
-            📥 استعادة نموذج ديسمبر 2026
+            🗑️ تفريغ المرحلة
           </button>
         </div>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-3 sm:px-6 mt-5 space-y-5">
-
-    <!-- رسالة تنبيه / تأكيد -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-5 space-y-4">
+    <!-- رسالة التنبيهات الفورية -->
     <div id="statusBanner" class="hidden rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold border shadow-sm no-print"></div>
 
-    <!-- بطاقة الإرشادات والتعليمات -->
+    <!-- بطاقة الإرشادات -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden no-print">
-      <button type="button" onclick="toggleInstructions()" class="w-full flex items-center justify-between px-4 sm:px-5 py-3.5 bg-gradient-to-l from-navy-900 to-navy-800 text-white text-right">
-        <div class="flex items-center gap-2.5">
-          <span class="text-lg">📌</span>
-          <span class="font-extrabold text-sm sm:text-base">إرشادات تسجيل خط السير والأعياد والمناسبات وتثبيت التطبيق</span>
-        </div>
-        <span id="instructionsArrow" class="text-xs bg-white/15 px-2.5 py-1 rounded-lg font-bold">إخفاء ▲</span>
+      <button type="button" onclick="toggleInstructions()" class="w-full px-4 sm:px-6 py-3 flex items-center justify-between text-right hover:bg-slate-50 transition">
+        <span class="font-extrabold text-xs sm:text-sm text-navy-900 flex items-center gap-2">
+          <span>📌</span>
+          <span>إرشادات التسجيل والطباعة وتصدير الإكسيل</span>
+        </span>
+        <span id="instructionsArrow" class="text-xs font-bold text-slate-500">عرض ▼</span>
       </button>
-      <div id="instructionsBody" class="p-4 sm:p-5 text-xs sm:text-sm text-slate-700 leading-relaxed grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50/60">
-        <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-          <div class="font-extrabold text-navy-900 mb-1">1. التسجيل المباشر من الجدول</div>
-          <p>اضغط على أي خلية أمام التاريخ وأسفل اسم الموجه لفتح نافذة اختيار المدرسة أو كتابة مدرسة جديدة غير موجودة في القائمة، أو تفريغ الخلية بضغطة زر.</p>
+      <div id="instructionsBody" class="hidden px-4 sm:px-6 pb-4 pt-1 border-t border-slate-100 grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-700">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          <div class="font-extrabold text-navy-900 mb-1">1. تسجيل وتعديل المدارس</div>
+          <p>انقر على أي خانة أمام اليوم والموجه لاختيار مدرسة من القائمة أو كتابة اسم مدرسة جديدة واعتمادها فوراً، أو تفريغ الخلية بزر ✕.</p>
         </div>
-        <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-          <div class="font-extrabold text-navy-900 mb-1">2. استبعاد الجمعة والسبت والأعياد</div>
-          <p>يتم استبعاد يومي الجمعة والسبت تلقائياً عند توليد أيام الشهر، ويمكن إدراج الأعياد الرسمية والمناسبات المسيحية (قبطية، غربية، سيدية، أصوام، قديسين) لليوم بالكامل أو لموجه واحد.</p>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          <div class="font-extrabold text-navy-900 mb-1">2. الاجتماعات والأعياد</div>
+          <p>يمكن دمج اليوم بالكامل لجميع الموجهين مثل <strong>اجتماع الموجه الأول</strong> أو الأعياد الرسمية والمسيحية، والنقر على الصف المدمج لإلغاء الدمج.</p>
         </div>
-        <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-          <div class="font-extrabold text-navy-900 mb-1">3. عرض الهواتف والتسلسل اليومي</div>
-          <p>على شاشات الهاتف يظهر خط السير بأسلوب متسلسل لكل موجه: بمجرد اختيار زيارة أو مناسبة في يوم ما، تُفتح الخلية التالية لليوم التالي مباشرة تحتها لتسهيل الإدخال.</p>
-        </div>
-        <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-          <div class="font-extrabold text-navy-900 mb-1">4. الحفظ التلقائي والتصدير</div>
-          <p>يتم حفظ جميع البيانات تلقائياً في المتصفح وتثبيت البيانات الأساسية، وعند الانتهاء يمكنك التصدير إلى ملف Excel (`.xlsx`) بنفس التنسيق أو الطباعة / PDF.</p>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          <div class="font-extrabold text-navy-900 mb-1">3. الموبايل والإكسيل والحفظ</div>
+          <p>على الموبايل يُفتح اليوم التالي تلقائياً تحت كل زيارة للموجه، وتُحفظ التعديلات تلقائياً محلياً وسحابياً مع إمكانية التصدير إلى <strong>.xlsx</strong> أو الطباعة.</p>
         </div>
       </div>
     </section>
 
-    <!-- تبويبات المراحل (موجهي الابتدائي / موجهي الاعدادي) -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
-      <div class="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 sm:w-auto">
+    <!-- تبديل المراحل وحالة الحفظ -->
+    <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+      <div class="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm inline-flex items-center gap-1.5">
         <button id="tabPrimary" type="button" onclick="switchStage('primary')" class="px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition bg-navy-900 text-white shadow">
-          📘 موجهي الابتدائي (6)
+          موجهي الابتدائي
         </button>
         <button id="tabPrep" type="button" onclick="switchStage('prep')" class="px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-700 hover:bg-slate-100">
-          📗 موجهي الاعدادي والثانوي (7)
+          موجهي الاعدادي والثانوي
         </button>
       </div>
 
-      <div class="flex items-center gap-2 text-xs text-slate-600 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm">
-        <span>💾</span>
-        <span id="lastSavedText">تم الحفظ تلقائياً</span>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openMasterModal()" class="bg-navy-900 hover:bg-navy-800 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold shadow-sm transition flex items-center gap-1.5">
+          <span>⚙️</span>
+          <span>إدارة الموجهين والمدارس</span>
+        </button>
+        <div class="flex items-center gap-2 text-xs text-slate-600 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm">
+          <span>💾</span>
+          <span id="lastSavedText">تم الحفظ تلقائياً</span>
+        </div>
       </div>
     </div>
 
@@ -269,8 +270,8 @@
         </div>
         <div class="flex items-center gap-2 text-xs font-bold">
           <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300">اجتماع / مدمج</span>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-300">إجازة / عيد</span>
-          <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-300">مناسبة مسيحية</span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-300">إجازة رسمية</span>
+          <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-300">مناسبة دينية</span>
         </div>
       </div>
 
@@ -333,15 +334,15 @@
           </div>
         </div>
 
-        <!-- الأعياد والمناسبات المسيحية -->
+        <!-- الأعياد والمناسبات الدينية -->
         <div class="bg-purple-50/80 border border-purple-200 rounded-2xl p-3.5 space-y-2.5">
-          <div class="text-xs font-extrabold text-purple-900">✝️ الأعياد والمناسبات المسيحية (إدراج للموجه أو دمج اليوم):</div>
+          <div class="text-xs font-extrabold text-purple-900">🕌✝️ مناسبة دينية وأعياد رسمية حتى نهاية العام (إدراج للموجه أو دمج اليوم):</div>
           <select id="modalChristianCategory" onchange="populateModalChristianSelect()" class="w-full border border-purple-300 rounded-xl px-3 py-2 text-xs font-bold bg-white text-slate-800">
-            <option value="all">جميع الأعياد والمناسبات المسيحية</option>
-            <option value="nativity_newyear">أعياد الميلاد ورأس السنة</option>
-            <option value="epiphany_major">الغطاس والأعياد السيدية الكبرى</option>
-            <option value="minor_feasts">الأعياد السيدية الصغرى</option>
-            <option value="mary_saints_fasts">أعياد العذراء والقديسين والأصوام</option>
+            <option value="all">جميع المناسبات الدينية والأعياد الرسمية</option>
+            <option value="official_holidays">الأعياد والإجازات الرسمية حتى نهاية العام</option>
+            <option value="islamic_occasions">الأعياد والمناسبات الدينية (الهجرية والرمضانية)</option>
+            <option value="coptic_newyear_epiphany">أعياد الميلاد ورأس السنة والغطاس</option>
+            <option value="coptic_feasts_fasts">الأعياد السيدية والأصوام والمناسبات الدينية</option>
           </select>
           <select id="modalChristianSelect" class="w-full border border-purple-300 rounded-xl px-3 py-2 text-xs font-bold bg-white text-slate-800"></select>
           <div class="flex flex-wrap items-center gap-2 pt-1">
@@ -373,46 +374,86 @@
 
   <!-- نافذة إدارة وتثبيت البيانات الأساسية -->
   <div id="masterModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
       <div class="px-4 sm:px-6 py-3.5 bg-navy-900 text-white flex items-center justify-between">
         <div>
-          <h3 class="font-extrabold text-sm sm:text-base">إدارة وتثبيت البيانات الأساسية وقوائم المدارس</h3>
-          <p class="text-xs text-sky-200 mt-0.5">تثبيت أسماء الموجهين وصفوفهم والمدارس المعتمدة لكل مرحلة</p>
+          <h3 class="font-extrabold text-sm sm:text-base">إدارة وتثبيت البيانات الأساسية وقوائم المدارس والموجهين</h3>
+          <p class="text-xs text-sky-200 mt-0.5">تثبيت أسماء الموجهين وصفوفهم والمدارس المعتمدة لكل مرحلة وحفظها محلياً وسحابياً</p>
         </div>
         <button type="button" onclick="closeMasterModal()" class="text-slate-300 hover:text-white text-xl font-bold px-2 py-1 rounded-lg">✕</button>
       </div>
 
+      <!-- شريط تبويبات الإعدادات -->
+      <div class="px-4 sm:px-6 pt-3 bg-slate-100 border-b border-slate-200 flex flex-wrap gap-2">
+        <button id="masterTabSupervisors" type="button" onclick="switchMasterTab('supervisors')" class="px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold bg-white text-navy-900 border border-b-0 border-slate-200">
+          👥 تثبيت أسماء الموجهين
+        </button>
+        <button id="masterTabSchools" type="button" onclick="switchMasterTab('schools')" class="px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:bg-white/60">
+          🏫 تثبيت قوائم المدارس
+        </button>
+        <button id="masterTabGeneral" type="button" onclick="switchMasterTab('general')" class="px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:bg-white/60">
+          🏛️ الإدارة والتوجيه
+        </button>
+      </div>
+
       <div class="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block font-extrabold text-slate-700 mb-1">اسم الإدارة التعليمية:</label>
-            <input id="masterDirectorateInput" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+        <!-- تبويب الموجهين -->
+        <div id="masterPaneSupervisors" class="space-y-4">
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-950 font-bold">
+            اكتب كل موجه في سطر مستقل: للمرحلة الابتدائية <span class="underline">الاسم | الصفة | الكود</span> — وللمرحلة الإعدادية والثانوية <span class="underline">الاسم | الصفة</span>.
           </div>
-          <div>
-            <label class="block font-extrabold text-slate-700 mb-1">اسم التوجيه:</label>
-            <input id="masterDepartmentInput" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-navy-900">موجهي المرحلة الابتدائية</span>
+                <span id="primarySupCountBadge" class="text-[11px] font-bold bg-navy-900 text-white px-2.5 py-0.5 rounded-full">6 موجهين</span>
+              </div>
+              <textarea id="masterPrimarySupervisorsInput" rows="8" oninput="updateMasterCountsPreview()" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-bold leading-relaxed bg-white"></textarea>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-navy-900">موجهي الإعدادي والثانوي</span>
+                <span id="prepSupCountBadge" class="text-[11px] font-bold bg-navy-900 text-white px-2.5 py-0.5 rounded-full">7 موجهين</span>
+              </div>
+              <textarea id="masterPrepSupervisorsInput" rows="8" oninput="updateMasterCountsPreview()" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-bold leading-relaxed bg-white"></textarea>
+            </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-            <div class="font-extrabold text-navy-900">موجهي المرحلة الابتدائية (الاسم | الصفة | الكود)</div>
-            <textarea id="masterPrimarySupervisorsInput" rows="7" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-bold leading-relaxed"></textarea>
+        <!-- تبويب المدارس -->
+        <div id="masterPaneSchools" class="hidden space-y-4">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 font-bold">
+            أضف أو عدّل أو احذف أي مدرسة (مدرسة في كل سطر) وسيتم تثبيتها فوراً في قوائم الاختيار والبحث أثناء التسجيل.
           </div>
-          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-            <div class="font-extrabold text-navy-900">موجهي الإعدادي والثانوي (الاسم | الصفة)</div>
-            <textarea id="masterPrepSupervisorsInput" rows="7" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-bold leading-relaxed"></textarea>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-navy-900">مدارس المرحلة الابتدائية</span>
+                <span id="primarySchoolsCountBadge" class="text-[11px] font-bold bg-emerald-700 text-white px-2.5 py-0.5 rounded-full">0 مدرسة</span>
+              </div>
+              <textarea id="masterPrimarySchoolsInput" rows="10" oninput="updateMasterCountsPreview()" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold leading-relaxed bg-white"></textarea>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-navy-900">مدارس الإعدادي والثانوي</span>
+                <span id="prepSchoolsCountBadge" class="text-[11px] font-bold bg-emerald-700 text-white px-2.5 py-0.5 rounded-full">0 مدرسة</span>
+              </div>
+              <textarea id="masterPrepSchoolsInput" rows="10" oninput="updateMasterCountsPreview()" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold leading-relaxed bg-white"></textarea>
+            </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-            <div class="font-extrabold text-navy-900">قائمة مدارس الابتدائي (مدرسة في كل سطر)</div>
-            <textarea id="masterPrimarySchoolsInput" rows="6" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold leading-relaxed"></textarea>
-          </div>
-          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-            <div class="font-extrabold text-navy-900">قائمة مدارس الإعدادي والثانوي (مدرسة في كل سطر)</div>
-            <textarea id="masterPrepSchoolsInput" rows="6" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold leading-relaxed"></textarea>
+        <!-- تبويب الإدارة والتوجيه -->
+        <div id="masterPaneGeneral" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <label class="block font-extrabold text-slate-700 mb-1.5">اسم الإدارة التعليمية:</label>
+              <input id="masterDirectorateInput" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-white" />
+            </div>
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <label class="block font-extrabold text-slate-700 mb-1.5">اسم التوجيه:</label>
+              <input id="masterDepartmentInput" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-white" />
+            </div>
           </div>
         </div>
       </div>
@@ -473,34 +514,64 @@
     ];
 
     const CHRISTIAN_OCCASIONS = [
-      { category: 'nativity_newyear', title: 'رأس السنة الميلادية (1 يناير)' },
-      { category: 'nativity_newyear', title: 'عيد الميلاد المجيد (الغربي - 25 ديسمبر)' },
-      { category: 'nativity_newyear', title: 'عيد الميلاد المجيد (القبطي - 7 يناير)' },
-      { category: 'nativity_newyear', title: 'عيد الختان المجيد (14 يناير)' },
-      { category: 'epiphany_major', title: 'عيد الغطاس المجيد (19 يناير)' },
-      { category: 'epiphany_major', title: 'أحد الشعانين (دخول السيد المسيح أورشليم)' },
-      { category: 'epiphany_major', title: 'عيد القيامة المجيد' },
-      { category: 'epiphany_major', title: 'عيد الصعود المجيد' },
-      { category: 'epiphany_major', title: 'عيد العنصرة (العنصر / حلول الروح القدس)' },
-      { category: 'minor_feasts', title: 'عيد البشارة المجيد (29 برمهات / 7 أبريل)' },
-      { category: 'minor_feasts', title: 'عيد دخول السيد المسيح الهيكل (8 أمشير)' },
-      { category: 'minor_feasts', title: 'عيد التجلي المجيد على جبل طابور (13 مسرى)' },
-      { category: 'minor_feasts', title: 'خميس العهد' },
-      { category: 'minor_feasts', title: 'الجمعة العظيمة (الجمعة الكبيرة)' },
-      { category: 'minor_feasts', title: 'أحد توما (الأحد الجديد)' },
-      { category: 'mary_saints_fasts', title: 'بدء صوم الميلاد المجيد' },
-      { category: 'mary_saints_fasts', title: 'صوم يونان (فصح يونان)' },
-      { category: 'mary_saints_fasts', title: 'الصوم الكبير المقدس' },
-      { category: 'mary_saints_fasts', title: 'صوم الرسل الأطهار وعيدهم (5 أبيب)' },
-      { category: 'mary_saints_fasts', title: 'صوم السيدة العذراء مريم (1 - 15 مسرى)' },
-      { category: 'mary_saints_fasts', title: 'عيد صعود جسد السيدة العذراء مريم (16 مسرى)' },
-      { category: 'mary_saints_fasts', title: 'تذكار السيدة العذراء مريم (21 من كل شهر قبطي)' },
-      { category: 'mary_saints_fasts', title: 'عيد النيروز (رأس السنة القبطية - 1 توت)' },
-      { category: 'mary_saints_fasts', title: 'عيد القديس الشهيد مارجرجس الروماني' },
-      { category: 'mary_saints_fasts', title: 'عيد القديس الأنبا أنطونيوس أبو الرهبان' },
-      { category: 'mary_saints_fasts', title: 'عيد القديس الأنبا بولا أول السواح' },
-      { category: 'mary_saints_fasts', title: 'عيد القديس مارمرقس الرسول كاروز الديار المصرية' },
-      { category: 'mary_saints_fasts', title: 'عيد رئيس الملائكة ميخائيل (12 من كل شهر قبطي)' }
+      // الأعياد والإجازات الرسمية حتى نهاية العام
+      { category: 'official_holidays', title: 'إجازة رأس السنة الميلادية (1 يناير)' },
+      { category: 'official_holidays', title: 'إجازة عيد الميلاد المجيد (7 يناير)' },
+      { category: 'official_holidays', title: 'إجازة عيد الشرطة وثورة 25 يناير (25 يناير)' },
+      { category: 'official_holidays', title: 'إجازة عيد الفطر المبارك' },
+      { category: 'official_holidays', title: 'إجازة عيد تحرير سيناء (25 أبريل)' },
+      { category: 'official_holidays', title: 'إجازة عيد العمال (1 مايو)' },
+      { category: 'official_holidays', title: 'إجازة وقفة عرفات وعيد الأضحى المبارك' },
+      { category: 'official_holidays', title: 'إجازة رأس السنة الهجرية' },
+      { category: 'official_holidays', title: 'إجازة ذكرى ثورة 30 يونيو (30 يونيو)' },
+      { category: 'official_holidays', title: 'إجازة ذكرى ثورة 23 يوليو (23 يوليو)' },
+      { category: 'official_holidays', title: 'إجازة المولد النبوي الشريف' },
+      { category: 'official_holidays', title: 'إجازة عيد القوات المسلحة - نصر أكتوبر المجيد (6 أكتوبر)' },
+      { category: 'official_holidays', title: 'إجازة رسمية' },
+
+      // الأعياد والمناسبات الدينية (الهجرية والرمضانية)
+      { category: 'islamic_occasions', title: 'رأس السنة الهجرية (1 محرم)' },
+      { category: 'islamic_occasions', title: 'يوم عاشوراء (10 محرم)' },
+      { category: 'islamic_occasions', title: 'المولد النبوي الشريف (12 ربيع الأول)' },
+      { category: 'islamic_occasions', title: 'ذكرى الإسراء والمعراج (27 رجب)' },
+      { category: 'islamic_occasions', title: 'ليلة النصف من شعبان' },
+      { category: 'islamic_occasions', title: 'حلول شهر رمضان المبارك' },
+      { category: 'islamic_occasions', title: 'ليلة القدر والعشر الأواخر من رمضان' },
+      { category: 'islamic_occasions', title: 'عيد الفطر المبارك (1 - 3 شوال)' },
+      { category: 'islamic_occasions', title: 'وقفة عرفات (9 ذو الحجة)' },
+      { category: 'islamic_occasions', title: 'عيد الأضحى المبارك (10 - 13 ذو الحجة)' },
+
+      // أعياد الميلاد ورأس السنة والغطاس
+      { category: 'coptic_newyear_epiphany', title: 'رأس السنة الميلادية (1 يناير)' },
+      { category: 'coptic_newyear_epiphany', title: 'عيد الميلاد المجيد (7 يناير)' },
+      { category: 'coptic_newyear_epiphany', title: 'عيد الميلاد المجيد (25 ديسمبر)' },
+      { category: 'coptic_newyear_epiphany', title: 'عيد الختان المجيد (14 يناير)' },
+      { category: 'coptic_newyear_epiphany', title: 'عيد الغطاس المجيد (19 يناير)' },
+
+      // الأعياد السيدية والأصوام والمناسبات الدينية
+      { category: 'coptic_feasts_fasts', title: 'أحد الشعانين' },
+      { category: 'coptic_feasts_fasts', title: 'خميس العهد' },
+      { category: 'coptic_feasts_fasts', title: 'الجمعة العظيمة' },
+      { category: 'coptic_feasts_fasts', title: 'عيد القيامة المجيد' },
+      { category: 'coptic_feasts_fasts', title: 'أحد توما' },
+      { category: 'coptic_feasts_fasts', title: 'عيد الصعود المجيد' },
+      { category: 'coptic_feasts_fasts', title: 'عيد العنصرة' },
+      { category: 'coptic_feasts_fasts', title: 'عيد البشارة المجيد' },
+      { category: 'coptic_feasts_fasts', title: 'عيد دخول السيد المسيح الهيكل' },
+      { category: 'coptic_feasts_fasts', title: 'عيد التجلي المجيد' },
+      { category: 'coptic_feasts_fasts', title: 'بدء صوم الميلاد المجيد' },
+      { category: 'coptic_feasts_fasts', title: 'صوم يونان' },
+      { category: 'coptic_feasts_fasts', title: 'الصوم الكبير المقدس' },
+      { category: 'coptic_feasts_fasts', title: 'صوم الرسل الأطهار وعيدهم' },
+      { category: 'coptic_feasts_fasts', title: 'صوم السيدة العذراء مريم' },
+      { category: 'coptic_feasts_fasts', title: 'عيد صعود جسد السيدة العذراء مريم' },
+      { category: 'coptic_feasts_fasts', title: 'تذكار السيدة العذراء مريم' },
+      { category: 'coptic_feasts_fasts', title: 'عيد النيروز (رأس السنة القبطية)' },
+      { category: 'coptic_feasts_fasts', title: 'عيد القديس الشهيد مارجرجس' },
+      { category: 'coptic_feasts_fasts', title: 'عيد القديس الأنبا أنطونيوس' },
+      { category: 'coptic_feasts_fasts', title: 'عيد القديس الأنبا بولا' },
+      { category: 'coptic_feasts_fasts', title: 'عيد القديس مارمرقس الرسول' },
+      { category: 'coptic_feasts_fasts', title: 'عيد رئيس الملائكة ميخائيل' }
     ];
 
     const DEFAULT_PRIMARY_SCHOOLS = [
@@ -1198,25 +1269,40 @@
 
     function renderUI() {
       const isPrimary = appState.activeStage === 'primary';
-      document.getElementById('headerDirectorate').textContent = appState.master.directorate;
-      document.getElementById('headerDepartment').textContent = appState.master.department;
-      document.getElementById('monthSelect').value = String(appState.month);
-      document.getElementById('yearInput').value = String(appState.year);
+      const directorateEl = document.getElementById('headerDirectorate');
+      const departmentEl = document.getElementById('headerDepartment');
+      const monthSelectEl = document.getElementById('monthSelect');
+      const yearInputEl = document.getElementById('yearInput');
+      const summaryBadgeEl = document.getElementById('workdaysSummaryBadge');
+      const previewTitleEl = document.getElementById('previewStageTitle');
+
+      if (directorateEl) directorateEl.textContent = appState.master.directorate;
+      if (departmentEl) departmentEl.textContent = appState.master.department;
+      if (monthSelectEl) monthSelectEl.value = String(appState.month);
+      if (yearInputEl) yearInputEl.value = String(appState.year);
 
       const workdays = generateWorkdaysForMonth(appState.year, appState.month);
-      document.getElementById('workdaysSummaryBadge').textContent =
-        `شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} • ${workdays.length} يوم عمل (بدون الجمعة والسبت)`;
+      if (summaryBadgeEl) {
+        summaryBadgeEl.textContent =
+          `شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} • ${workdays.length} يوم عمل (بدون الجمعة والسبت)`;
+      }
 
       const tabPrimary = document.getElementById('tabPrimary');
       const tabPrep = document.getElementById('tabPrep');
-      if (isPrimary) {
-        tabPrimary.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition bg-navy-900 text-white shadow';
-        tabPrep.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-700 hover:bg-slate-100';
-        document.getElementById('previewStageTitle').textContent = 'جدول موجهي المرحلة الابتدائية';
-      } else {
-        tabPrep.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition bg-navy-900 text-white shadow';
-        tabPrimary.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-700 hover:bg-slate-100';
-        document.getElementById('previewStageTitle').textContent = 'جدول موجهي المرحلة الإعدادية والثانوية';
+      if (tabPrimary && tabPrep) {
+        if (isPrimary) {
+          tabPrimary.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition bg-navy-900 text-white shadow';
+          tabPrep.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-700 hover:bg-slate-100';
+        } else {
+          tabPrep.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition bg-navy-900 text-white shadow';
+          tabPrimary.className = 'px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-700 hover:bg-slate-100';
+        }
+      }
+
+      if (previewTitleEl) {
+        previewTitleEl.textContent = isPrimary
+          ? 'جدول موجهي المرحلة الابتدائية'
+          : 'جدول موجهي المرحلة الإعدادية والثانوية';
       }
 
       updateLastSavedLabel();
@@ -1384,13 +1470,13 @@
         dayEntry.mergedBanner = title;
         dayEntry.mergedType = 'christian';
         dayEntry.visits = {};
-        showBanner(`تم دمج المناسبة المسيحية "${title}" لليوم بالكامل.`, 'success');
+        showBanner(`تم دمج المناسبة الدينية "${title}" لليوم بالكامل.`, 'success');
       } else {
         dayEntry.mergedBanner = null;
         dayEntry.mergedType = null;
         if (!dayEntry.visits) dayEntry.visits = {};
         dayEntry.visits[supervisorId] = { text: title, kind: 'christian' };
-        showBanner(`تم تسجيل المناسبة المسيحية "${title}" للموجه.`, 'success');
+        showBanner(`تم تسجيل المناسبة الدينية "${title}" للموجه.`, 'success');
       }
 
       saveState();
@@ -1399,6 +1485,44 @@
     }
 
     // نافذة البيانات الأساسية
+    function switchMasterTab(tabName) {
+      const tabs = ['supervisors', 'schools', 'general'];
+      tabs.forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        const btn = document.getElementById(`masterTab${cap}`);
+        const pane = document.getElementById(`masterPane${cap}`);
+        if (!btn || !pane) return;
+        if (t === tabName) {
+          btn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold bg-white text-navy-900 border border-b-0 border-slate-200';
+          pane.classList.remove('hidden');
+        } else {
+          btn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:bg-white/60';
+          pane.classList.add('hidden');
+        }
+      });
+    }
+
+    function updateMasterCountsPreview() {
+      const pSupLines = (document.getElementById('masterPrimarySupervisorsInput')?.value || '')
+        .split('\n').map(l => l.trim()).filter(Boolean);
+      const sSupLines = (document.getElementById('masterPrepSupervisorsInput')?.value || '')
+        .split('\n').map(l => l.trim()).filter(Boolean);
+      const pSchLines = (document.getElementById('masterPrimarySchoolsInput')?.value || '')
+        .split('\n').map(l => l.trim()).filter(Boolean);
+      const sSchLines = (document.getElementById('masterPrepSchoolsInput')?.value || '')
+        .split('\n').map(l => l.trim()).filter(Boolean);
+
+      const pSupBadge = document.getElementById('primarySupCountBadge');
+      const sSupBadge = document.getElementById('prepSupCountBadge');
+      const pSchBadge = document.getElementById('primarySchoolsCountBadge');
+      const sSchBadge = document.getElementById('prepSchoolsCountBadge');
+
+      if (pSupBadge) pSupBadge.textContent = `${pSupLines.length} موجه`;
+      if (sSupBadge) sSupBadge.textContent = `${sSupLines.length} موجه`;
+      if (pSchBadge) pSchBadge.textContent = `${pSchLines.length} مدرسة`;
+      if (sSchBadge) sSchBadge.textContent = `${sSchLines.length} مدرسة`;
+    }
+
     function openMasterModal() {
       document.getElementById('masterDirectorateInput').value = appState.master.directorate;
       document.getElementById('masterDepartmentInput').value = appState.master.department;
@@ -1414,6 +1538,8 @@
       document.getElementById('masterPrimarySchoolsInput').value = appState.master.primarySchools.join('\n');
       document.getElementById('masterPrepSchoolsInput').value = appState.master.prepSchools.join('\n');
 
+      switchMasterTab('supervisors');
+      updateMasterCountsPreview();
       document.getElementById('masterModal').classList.remove('hidden');
     }
 
