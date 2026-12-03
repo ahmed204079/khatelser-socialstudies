@@ -634,9 +634,35 @@
 
       <div class="space-y-4">
         <div class="relative">
-          <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر المدرسة من القائمة أو اكتب اسم مدرسة جديدة</label>
-          <input id="modalSchoolInput" type="text" autocomplete="off" oninput="handleModalSchoolSearch()" placeholder="اكتب اسم المدرسة..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:bg-white focus:border-navy-800 outline-none" />
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-bold text-slate-700">اختر المدرسة من القائمة أو اكتب اسم مدرسة جديدة</label>
+            <button type="button" onclick="clearModalCell()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition">
+              <span>✕</span>
+              <span>حذف / تفريغ الخلية</span>
+            </button>
+          </div>
+          <div class="relative">
+            <input id="modalSchoolInput" type="text" autocomplete="off" oninput="handleModalSchoolSearch()" placeholder="اكتب اسم المدرسة..." class="w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3.5 py-2.5 text-sm font-bold text-slate-900 focus:bg-white focus:border-navy-800 outline-none" />
+            <button type="button" onclick="document.getElementById('modalSchoolInput').value=''; handleModalSchoolSearch();" title="تفريغ حقل النص" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 p-1 text-xs font-bold">✕</button>
+          </div>
           <div id="modalSchoolDropdown" class="mt-1.5 bg-white rounded-xl border border-slate-200 max-h-48 overflow-y-auto shadow-inner"></div>
+        </div>
+
+        <div id="modalConflictWarning" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setModalQuick('الادارة')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">الادارة</button>
+            <button type="button" onclick="setModalQuick('بمدرسته')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">بمدرسته</button>
+            <button type="button" onclick="setModalQuick('أعمال امتحانات')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-xs font-bold text-sky-900 border border-sky-200">أعمال امتحانات</button>
+            <button type="button" onclick="setModalMergedRow('اجتماع الموجه الأول')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-bold text-amber-900">اجتماع الموجه الأول (دمج)</button>
+            <button type="button" onclick="setModalMergedRow('إجازة عيد الميلاد المجيد')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-900 border border-emerald-300">إجازة عيد الميلاد المجيد (دمج)</button>
+            <button type="button" onclick="setModalMergedRow('إجازة عيد الشرطة وثورة 25 يناير')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-900 border border-emerald-300">عيد الشرطة وثورة 25 يناير (دمج)</button>
+            <button type="button" onclick="setModalMergedRow('إجازة رسمية')" class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-900 border border-teal-300">إجازة رسمية (دمج)</button>
+          </div>
+          <button type="button" onclick="clearModalCell()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xs transition">
+            ✕ تفريغ الخلية
+          </button>
         </div>
 
         <div id="modalConflictWarning" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
