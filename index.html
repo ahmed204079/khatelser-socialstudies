@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام خط سير السادة الموجهين - توجيه الدراسات الاجتماعية بإدارة قنا التعليمية</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Cairo & Tajawal for crisp Arabic UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <!-- SheetJS fallback library -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              800: '#1e3a5f',
+              900: '#0f2542',
+            },
+            gold: {
+              500: '#d97706',
+              600: '#b45309',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* Excel-like table styling */
+    .excel-table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    .excel-table th,
+    .excel-table td {
+      border: 1px solid #334155;
+      text-align: center;
+      vertical-align: middle;
+      padding: 8px 6px;
+      font-size: 0.9rem;
+    }
+    .excel-cell-hover:hover {
+      background-color: #eff6ff !important;
+      outline: 2px solid #2563eb;
+      outline-offset: -2px;
+      cursor: pointer;
+    }
+    .conflict-cell {
+      background-color: #fee2e2 !important;
+      color: #991b1b !important;
+      font-weight: 700;
+    }
+
+    /* Print Styles */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-container {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .excel-table th,
+      .excel-table td {
+        border: 1px solid #000 !important;
+        padding: 4px 3px !important;
+        font-size: 10px !important;
+        color: #000 !important;
+      }
+      .bg-navy-900, .bg-navy-800, .bg-slate-100, .bg-amber-50 {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box Container (Replaces alert) -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-md no-print"></div>
+
+  <!-- Confirmation Modal (Replaces confirm) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 animate-fade-in">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <svg class="w-7 h-7 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">تأكيد الإجراء</h3>
+      </div>
+      <p id="confirmMessage" class="text-slate-600 text-sm leading-relaxed mb-6">هل أنت متأكد من تنفيذ هذا الإجراء؟</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">إلغاء</button>
+        <button id="confirmOkBtn" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold text-sm transition">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-l from-navy-900 via-navy-800 to-slate-900 text-white shadow-lg no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+            <svg class="w-7 h-7 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 text-xs text-amber-300 font-semibold">
+              <span id="headerDirectorate">إدارة قنا التعليمية</span>
+              <span>•</span>
+              <span id="headerDepartment">توجيه الدراسات الاجتماعية</span>
+            </div>
+            <h1 class="text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight mt-0.5">
+              نظام تسجيل وتصدير خط سير السادة الموجهين
+            </h1>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="exportToExcelOpenXML()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition text-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>تصدير إلى Excel (.xlsx)</span>
+          </button>
+
+          <button onclick="window.print()" class="flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition text-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span>طباعة / PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Collapsible Instructions Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden no-print">
+      <button onclick="toggleInstructions()" class="w-full px-5 py-3.5 bg-amber-50/80 hover:bg-amber-100/70 flex items-center justify-between text-right transition">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">!</span>
+          <div>
+            <h2 class="font-bold text-amber-950 text-base">إرشادات وقواعد تسجيل خط السير للسادة الموجهين</h2>
+            <p class="text-xs text-amber-800">اضغط لعرض أو إخفاء التعليمات المنظمة لتسجيل الزيارات ومنع التعارض</p>
+          </div>
+        </div>
+        <svg id="instructionsChevron" class="w-5 h-5 text-amber-800 transform rotate-180 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+
+      <div id="instructionsBody" class="p-5 bg-white border-t border-amber-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="font-bold text-navy-900 mb-1 flex items-center gap-1.5">
+            <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs flex items-center justify-center">1</span>
+            <span>اختيار المرحلة والموجه</span>
+          </div>
+          <p class="text-slate-600 text-xs leading-relaxed">حدد المرحلة (الابتدائية أو الإعدادية والثانوية)، ثم اختر اسمك من قائمة السادة الموجهين المثبتة وتاريخ الزيارة المطلوب.</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="font-bold text-navy-900 mb-1 flex items-center gap-1.5">
+            <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs flex items-center justify-center">2</span>
+            <span>البحث أو إضافة مدرسة جديدة</span>
+          </div>
+          <p class="text-slate-600 text-xs leading-relaxed">اكتب جزءاً من اسم المدرسة للاختيار الفوري من القائمة المعتمدة. وإذا لم تكن موجودة، اكتب اسمها واضغط <strong>"إضافة واعتماد"</strong>.</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="font-bold text-navy-900 mb-1 flex items-center gap-1.5">
+            <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs flex items-center justify-center">3</span>
+            <span>منع تكرار المدرسة في نفس اليوم</span>
+          </div>
+          <p class="text-slate-600 text-xs leading-relaxed">ينبهك النظام تلقائياً باللون الأحمر إذا كانت المدرسة مسجلة لموجه آخر في نفس اليوم (باستثناء الإدارة والاجتماعات).</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="font-bold text-navy-900 mb-1 flex items-center gap-1.5">
+            <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs flex items-center justify-center">4</span>
+            <span>التصدير بنفس تنسيق الإكسيل</span>
+          </div>
+          <p class="text-slate-600 text-xs leading-relaxed">يتم حفظ كل التعديلات تلقائياً على جهازك. عند الانتهاء اضغط <strong>"تصدير إلى Excel"</strong> لتحميل الملف بالورقتين والتنسيق الرسمي.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 no-print">
+      <div class="flex flex-wrap gap-2">
+        <button id="tabBtnEntry" onclick="switchTab('entry')" class="px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 bg-navy-900 text-white shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          <span>تسجيل خط السير والجدول</span>
+        </button>
+
+        <button id="tabBtnSettings" onclick="switchTab('settings')" class="px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 text-slate-700 hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>تثبيت البيانات الأساسية والمدارس</span>
+        </button>
+      </div>
+
+      <!-- Month / Year Controls -->
+      <div class="flex flex-wrap items-center gap-2 px-2">
+        <label class="text-xs font-bold text-slate-600">الشهر والسنة:</label>
+        <select id="monthSelect" onchange="handleMonthYearChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-bold text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800">
+          <option value="1">يناير</option>
+          <option value="2">فبراير</option>
+          <option value="3">مارس</option>
+          <option value="4">أبريل</option>
+          <option value="5">مايو</option>
+          <option value="6">يونيو</option>
+          <option value="7">يوليو</option>
+          <option value="8">أغسطس</option>
+          <option value="9">سبتمبر</option>
+          <option value="10">أكتوبر</option>
+          <option value="11">نوفمبر</option>
+          <option value="12" selected>ديسمبر</option>
+        </select>
+        <input id="yearInput" type="number" value="2026" min="2024" max="2035" onchange="handleMonthYearChange()" class="w-20 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-bold text-center text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800" />
+      </div>
+    </div>
+
+    <!-- TAB 1: ENTRY & SCHEDULE -->
+    <div id="tabEntry" class="space-y-6">
+
+      <!-- Visit Registration Form Card -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-extrabold text-navy-900">تسجيل أو تعديل زيارة مدرسية</h2>
+            <p class="text-xs text-slate-500">يمكنك التسجيل من النموذج أدناه أو النقر مباشرة على أي خلية داخل الجدول</p>
+          </div>
+          <!-- Stage Switcher Pills -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 self-start">
+            <button id="stageBtnPrimary" onclick="setActiveStage('primary')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-navy-900 text-white shadow-sm">
+              موجهي الابتدائي (6)
+            </button>
+            <button id="stageBtnPrep" onclick="setActiveStage('prep')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:text-navy-900">
+              موجهي الإعدادي والثانوي (7)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+          <!-- Supervisor Select -->
+          <div class="md:col-span-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم الموجه</label>
+            <select id="formSupervisor" onchange="onFormSelectionChange()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:border-navy-800 focus:ring-2 focus:ring-navy-800/20 outline-none transition">
+            </select>
+          </div>
+
+          <!-- Date Select -->
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الزيارة</label>
+            <select id="formDate" onchange="onFormSelectionChange()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:border-navy-800 focus:ring-2 focus:ring-navy-800/20 outline-none transition">
+            </select>
+          </div>
+
+          <!-- School Searchable / Custom Input -->
+          <div class="md:col-span-5 relative">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-bold text-slate-700">المدرسة / جهة الزيارة</label>
+              <span id="schoolCountBadge" class="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">129 مدرسة معتمدة</span>
+            </div>
+            <div class="relative">
+              <input id="formSchoolInput" type="text" autocomplete="off" placeholder="ابحث عن المدرسة أو اكتب اسم مدرسة جديدة..." oninput="handleSchoolSearchInput()" onfocus="openSchoolDropdown()" class="w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:border-navy-800 focus:ring-2 focus:ring-navy-800/20 outline-none transition" />
+              <button type="button" onclick="clearSchoolInput()" title="مسح النص" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+
+            <!-- Dropdown Results -->
+            <div id="schoolDropdown" class="hidden absolute z-30 mt-1.5 w-full bg-white rounded-xl shadow-xl border border-slate-200 max-h-64 overflow-y-auto">
+            </div>
+          </div>
+        </div>
+
+        <!-- Conflict Warning Banner -->
+        <div id="formConflictAlert" class="hidden mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center gap-2">
+          <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span id="formConflictText"></span>
+        </div>
+
+        <!-- Quick Shortcuts & Submit Row -->
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-500 ml-1">اختصارات سريعة:</span>
+            <button type="button" onclick="applyQuickValue('الادارة')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">الادارة</button>
+            <button type="button" onclick="applyQuickValue('بمدرسته')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">بمدرسته</button>
+            <button type="button" onclick="applyMeetingRow()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span>اجتماع الموجه الأول (دمج اليوم بالكامل)</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 self-end sm:self-auto">
+            <button type="button" onclick="deleteCurrentCell()" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs sm:text-sm transition">
+              مسح الخلية
+            </button>
+            <button type="button" onclick="saveVisitFromForm()" class="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              <span>حفظ في خط السير</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Schedule Table Card (Matches Excel Layout) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 print-container">
+
+        <!-- Table Toolbar (No Print) -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100 no-print">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-navy-900 text-white">
+              <span id="tableStageLabel">جدول موجهي الابتدائي</span>
+            </span>
+            <span id="statsBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+              إجمالي الزيارات المسجلة: 0
+            </span>
+            <span id="conflictSummaryBadge" class="hidden text-xs font-bold text-red-700 bg-red-100 px-3 py-1 rounded-full">
+              تنبيه: يوجد تعارض في نفس اليوم!
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="addCustomDatePrompt()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center gap-1">
+              <span>+ إضافة تاريخ يوم</span>
+            </button>
+            <button onclick="confirmLoadDec2026Data()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition">
+              تحميل بيانات ديسمبر 2026 الكاملة
+            </button>
+            <button onclick="confirmClearCurrentSchedule()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+              تفريغ الجدول الحالي
+            </button>
+          </div>
+        </div>
+
+        <!-- Official Sheet Preview Wrapper -->
+        <div class="overflow-x-auto rounded-xl border border-slate-300">
+          <table id="scheduleTable" class="excel-table">
+            <!-- Dynamically Rendered -->
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: MASTER DATA & SETTINGS -->
+    <div id="tabSettings" class="hidden space-y-6 no-print">
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-6 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-extrabold text-navy-900">تثبيت وإدارة البيانات الأساسية</h2>
+            <p class="text-xs text-slate-500">تعديل بيانات الإدارة، أسماء وصفات وأكواد السادة الموجهين، وقوائم المدارس المعتمدة لكل مرحلة</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="confirmResetDefaults()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+              استعادة البيانات الافتراضية الأصلية
+            </button>
+            <button onclick="saveMasterDataSettings()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition">
+              تثبيت وحفظ كإعدادات أساسية
+            </button>
+          </div>
+        </div>
+
+        <!-- Header Metadata -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الإدارة التعليمية</label>
+            <input id="settingDirectorate" type="text" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم التوجيه</label>
+            <input id="settingDepartment" type="text" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-900" />
+          </div>
+        </div>
+
+        <!-- Supervisors Management Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          <!-- Primary Supervisors -->
+          <div class="border border-slate-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-navy-900 text-sm">السادة موجهو المرحلة الابتدائية</h3>
+              <button onclick="addSupervisorRow('primary')" class="text-xs font-bold bg-navy-900 text-white px-3 py-1 rounded-lg hover:bg-navy-800">+ إضافة موجه</button>
+            </div>
+            <div id="primarySupervisorsEditor" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Prep/Sec Supervisors -->
+          <div class="border border-slate-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-navy-900 text-sm">السادة موجهو المرحلة الإعدادية والثانوية</h3>
+              <button onclick="addSupervisorRow('prep')" class="text-xs font-bold bg-navy-900 text-white px-3 py-1 rounded-lg hover:bg-navy-800">+ إضافة موجه</button>
+            </div>
+            <div id="prepSupervisorsEditor" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Schools Lists Management -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Primary Schools -->
+          <div class="border border-slate-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-extrabold text-navy-900 text-sm">قائمة مدارس المرحلة الابتدائية (<span id="settingsPrimarySchoolsCount">0</span>)</h3>
+            </div>
+            <div class="flex gap-2 mb-3">
+              <input id="newPrimarySchoolInput" type="text" placeholder="اكتب اسم مدرسة ابتدائية لإضافتها..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+              <button onclick="addSchoolFromSettings('primary')" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold hover:bg-navy-800">إضافة</button>
+            </div>
+            <div id="primarySchoolsListEditor" class="max-h-64 overflow-y-auto border border-slate-100 rounded-xl p-2 bg-slate-50 flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Prep Schools -->
+          <div class="border border-slate-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-extrabold text-navy-900 text-sm">قائمة مدارس الإعدادي والثانوي (<span id="settingsPrepSchoolsCount">0</span>)</h3>
+            </div>
+            <div class="flex gap-2 mb-3">
+              <input id="newPrepSchoolInput" type="text" placeholder="اكتب اسم مدرسة إعدادية/ثانوية لإضافتها..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+              <button onclick="addSchoolFromSettings('prep')" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold hover:bg-navy-800">إضافة</button>
+            </div>
+            <div id="prepSchoolsListEditor" class="max-h-64 overflow-y-auto border border-slate-100 rounded-xl p-2 bg-slate-50 flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Inline Cell Edit Modal -->
+  <div id="cellEditModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <div>
+          <h3 class="font-extrabold text-navy-900 text-base">تعديل زيارة الموجه</h3>
+          <p id="modalCellSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeCellModal()" class="text-slate-400 hover:text-slate-700 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="relative">
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر المدرسة من القائمة أو اكتب اسم مدرسة جديدة</label>
+          <input id="modalSchoolInput" type="text" autocomplete="off" oninput="handleModalSchoolSearch()" placeholder="اكتب اسم المدرسة..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:bg-white focus:border-navy-800 outline-none" />
+          <div id="modalSchoolDropdown" class="mt-1.5 bg-white rounded-xl border border-slate-200 max-h-48 overflow-y-auto shadow-inner"></div>
+        </div>
+
+        <div id="modalConflictWarning" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
+
+        <div class="flex flex-wrap gap-2 pt-2">
+          <button type="button" onclick="setModalQuick('الادارة')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">الادارة</button>
+          <button type="button" onclick="setModalQuick('بمدرسته')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">بمدرسته</button>
+          <button type="button" onclick="setModalMeetingRow()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-bold text-amber-900">اجتماع الموجه الأول (لكل الموجهين)</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-slate-100">
+        <button onclick="clearModalCell()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs">مسح الخلية</button>
+        <div class="flex gap-2">
+          <button onclick="closeCellModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">إلغاء</button>
+          <button onclick="saveModalCell()" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs shadow-sm">حفظ التعديل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Date Modal -->
+  <div id="addDateModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200">
+      <h3 class="font-extrabold text-navy-900 text-base mb-3">إضافة تاريخ يوم إلى الجدول</h3>
+      <input id="customDatePicker" type="date" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold mb-4" />
+      <div class="flex justify-end gap-2">
+        <button onclick="document.getElementById('addDateModal').classList.add('hidden'); document.getElementById('addDateModal').classList.remove('flex');" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">إلغاء</button>
+        <button onclick="confirmAddCustomDate()" class="px-5 py-2 rounded-xl bg-navy-900 text-white font-bold text-xs">إضافة</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+    إدارة قنا التعليمية - توجيه الدراسات الاجتماعية | نظام تخطيط وتصدير خط السير الشهري للسادة الموجهين
+  </footer>
+
+<script>
+// ============================================================================
+// 1. DEFAULT MASTER DATA & DECEMBER 2026 INITIAL DATASET
+// ============================================================================
+
+const STORAGE_KEY = 'qena_social_studies_itinerary_v1';
+
+const ARABIC_MONTHS = [
+  '', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+];
+
+const ARABIC_DAYS = [
+  'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'
+];
+
+const DEFAULT_MASTER_DATA = {
+  directorate: 'إدارة قنا التعليمية',
+  department: 'توجيه الدراسات الاجتماعية',
+  primarySupervisors: [
+    { id: 'p1', name: 'ا / طنطاوي حسين علي', role: 'موجه إبتدائي', code: '150' },
+    { id: 'p2', name: 'ا / محمد صابر جاد الكريم', role: 'موجه إبتدائي', code: '153' },
+    { id: 'p3', name: 'ا / هاله محمد عبد الرحيم', role: 'موجه إبتدائي', code: '147' },
+    { id: 'p4', name: 'ا/ ميرفت صلاح محمد', role: 'موجه إبتدائي', code: '145' },
+    { id: 'p5', name: 'ا/ تحيه عبد الله محمود', role: 'موجه إبتدائي', code: '146' },
+    { id: 'p6', name: 'ا/ عزة شحاته', role: 'موجه إبتدائي', code: '68' }
+  ],
+  prepSupervisors: [
+    { id: 's1', name: 'ا/ علــي محمــد علــي', role: 'الموجه الاول', code: '' },
+    { id: 's2', name: 'ا / حسين جابر عبد ربه', role: 'موجه اعدادي وثانوي', code: '' },
+    { id: 's3', name: 'ا / عماد الدين عبد الرحيم الضوي', role: 'موجه إعدادي', code: '' },
+    { id: 's4', name: 'ا/ حنــــا مينــا بشـــاي', role: 'موجه إعدادي', code: '' },
+    { id: 's5', name: 'ا/ محمــد فتحـــي عـــارف', role: 'موجه إعدادي', code: '' },
+    { id: 's6', name: 'ا / منال محمد سعد الدين', role: 'موجه إعدادي', code: '' },
+    { id: 's7', name: 'ا / منى صادق فهمي', role: 'موجه إعدادي', code: '' }
+  ],
+  primarySchools: [
+    'الشهيد محمود جمال', 'المحروسه الرسمية للغات', 'سيدي عمر ت /س', 'المعني ت/س', 'المعني المشتركة',
+    'المعني الجديده', 'نجع العرب بالطويرات', 'نجع عزالي', 'الاداره', 'الدير الغربى الحديثة',
+    'الكاثوليك الخاصه بالطويرات', 'نجوع المحروسه بالحميرات', 'عزبه بدر بالمحروسة', 'نجع الدوم الجديده',
+    'نجع الدوم المشتركة', 'السلام ت /س بالمحروسة', 'الوحده الجديده بالمحروسة', 'الدير الشرقى المشتركة',
+    'الشهيد خالد رجب', 'الدير الشرقى بالجبل', 'الدير الغربى ت /س', 'اللواء محمد عبد الفتاح',
+    'السواحلية المشتركة', 'الحجيرات المشتركة', 'ابنود تعليم اساسي', 'النهضة تعليم أساسي بكرم عمران',
+    'الاشراف القبلية الجديدة', 'خالد بن الوليد بكرم عمران', 'الاشراف الغربية', 'القائد المؤمن بالعسيلية',
+    'كلاحين ابنود الجديدة', 'شهداء الجزيرية', 'نجع عرابى بالجبلاو', 'الشهيد ابوالفضل بالجبلاو',
+    'العاشر من رمضان بالإشراف الشرقية', 'نجع العبودي بالإشراف الشرقيه', 'العسيلية الابتدائية الجديدة',
+    'الاخصاص الجديدة', 'الاشراف القبلية الرسميه', 'الوحدة المجمعة بابنود', 'ابنود الجديدة',
+    'عمر بن الخطاب بالكلاحين', 'دار السلام بكرم عمران', 'كرم عمران الجديدة', 'عمر بن عبدالعزيز',
+    'الراهبات', 'قنا الرسمية للغات', 'السيد عبد الرحيم', 'كامل مشابط', 'الجبلاو ت /س',
+    'عزبة يوسف ت /س', 'عزبة حامد ت /س', 'حمدى ابو قريع', 'عمر بن الخطاب بالجبلاو', 'الصالحيه ت /س',
+    'الجيل الصاعد', 'الجزيرية', 'النوابعة', 'فاطمة الزهراء', 'المحروسة المشتركة', 'الشعراوي',
+    'الفيصل', 'أجيال المستقبل', 'باحثة البادية ت /س', 'حسان بن ثابت', 'طارق بن زياد', 'الصفوه الخاصه',
+    'حاجر قنا ت س', 'الوحده بالقناويه', 'اولاد سرور', 'الشويخات', 'الشهيد احمد عبد الفتاح',
+    'ابو الحسن', 'الشيخ عيسى', 'المخادمه م', 'المخادمه ج', 'الأمل بنين', 'قنا الجديده',
+    'النحال م', 'النحال ج', 'تحيا مصر ١', 'الالمانيه الخاصه', 'نجع السيد', 'الشهيد مصطفي عباس',
+    'أبوبكر الصديق', 'قنا المشتركه', 'السادات', 'دندرة م', 'النهضه', 'الراشدين', 'المعبد',
+    'البياضية م', 'البياضية ت/س', 'الشبان', 'نجع منصور', 'الثورة', 'النجاريين', 'جزيرة الطويرات',
+    'السلام ت/س', 'الحميدات م', 'بكر الصديق ت /س', 'فصول الجبيل ع', 'نجع الجبيل', 'الدندراوى',
+    'مدينة العمال', 'ناصر', 'الراشدين ب سلمان الفارسي', 'الامل بنات', 'الطوابية م', 'المستقبل',
+    'الشهيد محمد اسماعيل خلف', 'القناوي الابتدائيه', 'العديسية', 'محمد ابراهيم 1', 'محمد ابراهيم 2',
+    'الاشراف البحريه', 'الفقرة', 'النوافلة', 'الاشراف الشرقيه', 'العبودى', 'اولاد عمرو م',
+    'اولاد عمرو ج ا', 'الغوصة م', 'الغوصة المجتمعية ا', 'الغوصة ج', 'الدير الغربى', 'المالكي'
+  ],
+  prepSchools: [
+    'الدير الغربي ع', 'الشهيد محمود جمال ت س', 'نجع العرب ع', 'المرزوقي ث', 'الاداره',
+    'التجريبيه بالمنيره', 'وحده المحروسه ب ج', 'جزيرة الطويرات ع', 'عائشه المرزوقي ت س',
+    'فاطمه الدويري ع', 'المحروسه ع', 'الطويرات ع', 'ابوبكر الصديق ث', 'الدير الغربي ت س',
+    'ام المؤمنين ع بنات', 'المحروسه ث', 'الشهيد خالد رجب ت س', 'المهنيه بنات', 'الامل بنات',
+    'تجارة اولاد عمرو', 'النور ث', 'الطوابية ث', 'جزيرة الطوابية ع', 'جزيرة الطوابية ا',
+    'الشهيد عبدالرحمن محمد سليم ا', 'الشيخ حسن ث بالترامسه', 'السيده زينب ث', 'الغوصه ع',
+    'النوافله ع', 'الحسين ا', 'الفقره ع', 'الحسين ع', 'المخادمة ث', 'السلام ث', 'اولاد عمرو ع',
+    'فاطمه الزهراء ث', 'القناوية ث', 'اولاد سمك ع', 'الثانوية بنات', 'الشهيد محمود عبدالراضى ا',
+    'التجارة بنات', 'تجارة الترامسة', 'التحرير بنين', 'صنايع الطويرات بنات', 'فصول نجع منصور بنات',
+    'الفنية بنات', 'الزخرفية بنين', 'تجارة الرياح م', 'المكانيكية', 'المهنية بنات', 'المهنية بنين',
+    'حامد سليمان', 'النور', 'البياضية ت س', 'المهتية بنين', 'محمود بكري ع بالمعنى',
+    'عزبه جبريل ع', 'عمر بن عبدالعزيز الخاصه', 'الشهيد محمد سيد همام ع', 'السلام ت /س',
+    'كرم عمران ع', 'عزبه حامد ت /س', 'زراعه الصالحيه', 'الاشراف الشرقيه ع', 'عمر بن الخطاب ع',
+    'الشهيد مصطفى عباس ت س', 'الشهيد محمد جمال نصاري', 'الجبلاو الثانويه م', 'المخادمة ع بنات',
+    'الاعداديه بنات بقنا', 'الصالحيه تعليم اساسي', 'العديسية تعليم اساسي', 'الشهيد عبد الله بخيت ت س',
+    'أبو بكر الصديق بالجبلاو', 'جنوب قنا الاعداديه بنات', 'أم القرى الثانويه', 'العسيلية ع',
+    'المخادمة ع بنين', 'دندرة الثانويه', 'المحروسه الثانويه م', 'الشهيد محمود سالم ت س',
+    'الجمهورية الثانويه الجديده', 'أبو بكر الصديق بدندرة ت س', 'عزبة يوسف', 'دندرة',
+    'القناوية الاعدادية المشتركة', 'اسماعيل معتوق', 'سيدي عبدالرحيم بنين', 'القناوية تعليم اساسي',
+    'ابنود بنين', 'سيدي عبدالرحيم بنات', 'الامل بنين', 'الترامسة الاعدادية المشتركة', 'الشيخ حسين',
+    'الاشراف الغربية', 'سلمان الفارسي', 'اولاد سرور', 'الطوابية', 'ابنود بنات', 'النهضة بكرم عمران',
+    'ابنود تعليم اساسي', 'الجبيل', 'الشويخات', 'شهداء الجزيرية', 'نجع عزالي ت.س',
+    'جيرمن سكول ث', 'قنا الجديدة ث', 'الدير الشرقي ع بالجبل', 'المحروسة ع م', 'باحثة البادية ت.س',
+    'ام القرى ع بالمنيرة', 'عبدالله القرشي ع', 'جاسم ث', 'ابنود ث', 'التجريبية الرسمية للغات',
+    'عبد الوهاب داوود ت س', 'عمر بن الخطاب بالمنيرة', 'الحجيرات الجديدة ع', 'الحجيرات العروبة ب',
+    'الاشراف ث'
+  ]
+};
+
+// Complete December 2026 schedule from the uploaded Excel workbook
+const DEC_2026_SEED = {
+  month: 12,
+  year: 2026,
+  dates: [
+    '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-06', '2026-12-07',
+    '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-13', '2026-12-14',
+    '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-20', '2026-12-21',
+    '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-27', '2026-12-28',
+    '2026-12-29', '2026-12-30', '2026-12-31'
+  ],
+  primary: {
+    '2026-12-01': { p1: 'الشهيد محمود جمال', p2: 'السواحلية المشتركة', p3: 'عمر بن عبدالعزيز', p4: 'الصفوه الخاصه', p5: 'دندرة م', p6: 'الطوابية م' },
+    '2026-12-02': { p1: 'المحروسه الرسمية للغات', p2: 'الحجيرات المشتركة', p3: 'الراهبات', p4: 'حاجر قنا ت س', p5: 'النهضه', p6: 'المستقبل' },
+    '2026-12-03': { _meeting: 'اجتماع الموجه الأول' },
+    '2026-12-06': { p1: 'سيدي عمر ت /س', p2: 'ابنود تعليم اساسي', p3: 'قنا الرسمية للغات', p4: 'الوحده بالقناويه', p5: 'الراشدين', p6: 'الشهيد محمد اسماعيل خلف' },
+    '2026-12-07': { p1: 'المعني ت/س', p2: 'النهضة تعليم أساسي بكرم عمران', p3: 'السيد عبد الرحيم', p4: 'اولاد سرور', p5: 'المعبد', p6: 'القناوي الابتدائيه' },
+    '2026-12-08': { p1: 'المعني المشتركة', p2: 'الاشراف القبلية الجديدة', p3: 'كامل مشابط', p4: 'الشويخات', p5: 'البياضية م', p6: 'العديسية' },
+    '2026-12-09': { p1: 'المعني الجديده', p2: 'خالد بن الوليد بكرم عمران', p3: 'الجبلاو ت /س', p4: 'الشهيد احمد عبد الفتاح', p5: 'البياضية ت/س', p6: 'محمد ابراهيم 1' },
+    '2026-12-10': { p1: 'نجع العرب بالطويرات', p2: 'الاشراف الغربية', p3: 'عزبة يوسف ت /س', p4: 'ابو الحسن', p5: 'الشبان', p6: 'محمد ابراهيم 2' },
+    '2026-12-13': { p1: 'نجع عزالي', p2: 'القائد المؤمن بالعسيلية', p3: 'عزبة حامد ت /س', p4: 'الشيخ عيسى', p5: 'نجع منصور', p6: 'الاشراف البحريه' },
+    '2026-12-14': { p1: 'الاداره', p2: 'كلاحين ابنود الجديدة', p3: 'حمدى ابو قريع', p4: 'المخادمه م', p5: 'الثورة', p6: 'الفقرة' },
+    '2026-12-15': { p1: 'الدير الغربى الحديثة', p2: 'شهداء الجزيرية', p3: 'عمر بن الخطاب بالجبلاو', p4: 'المخادمه ج', p5: 'النجاريين', p6: 'النوافلة' },
+    '2026-12-16': { p1: 'الكاثوليك الخاصه بالطويرات', p2: 'نجع عرابى بالجبلاو', p3: 'الصالحيه ت /س', p4: 'الأمل بنين', p5: 'جزيرة الطويرات', p6: 'الاشراف الشرقيه' },
+    '2026-12-17': { p1: 'نجوع المحروسه بالحميرات', p2: 'الشهيد ابوالفضل بالجبلاو', p3: 'الجيل الصاعد', p4: 'قنا الجديده', p5: 'السلام ت/س', p6: 'العبودى' },
+    '2026-12-20': { p1: 'عزبه بدر بالمحروسة', p2: 'العاشر من رمضان بالإشراف الشرقية', p3: 'الجزيرية', p4: 'النحال م', p5: 'الحميدات م', p6: 'اولاد عمرو م' },
+    '2026-12-21': { p1: 'نجع الدوم الجديده', p2: 'نجع العبودي بالإشراف الشرقيه', p3: 'النوابعة', p4: 'النحال ج', p5: 'بكر الصديق ت /س', p6: 'اولاد عمرو ج ا' },
+    '2026-12-22': { p1: 'نجع الدوم المشتركة', p2: 'العسيلية الابتدائية الجديدة', p3: 'فاطمة الزهراء', p4: 'تحيا مصر ١', p5: 'فصول الجبيل ع', p6: 'الغوصة م' },
+    '2026-12-23': { p1: 'السلام ت /س بالمحروسة', p2: 'الاخصاص الجديدة', p3: 'المحروسة المشتركة', p4: 'الالمانيه الخاصه', p5: 'نجع الجبيل', p6: 'الغوصة المجتمعية ا' },
+    '2026-12-24': { p1: 'الوحده الجديده بالمحروسة', p2: 'الاشراف القبلية الرسميه', p3: 'الشعراوي', p4: 'نجع السيد', p5: 'الدندراوى', p6: 'الغوصة ج' },
+    '2026-12-27': { p1: 'الدير الشرقى المشتركة', p2: 'الوحدة المجمعة بابنود', p3: 'الفيصل', p4: 'الشهيد مصطفي عباس', p5: 'مدينة العمال', p6: 'الصالحيه ت / س' },
+    '2026-12-28': { p1: 'الشهيد خالد رجب', p2: 'ابنود الجديدة', p3: 'أجيال المستقبل', p4: 'الاداره', p5: 'الادارة', p6: 'الشهيد محمود سالم' },
+    '2026-12-29': { p1: 'الدير الشرقى بالجبل', p2: 'عمر بن الخطاب بالكلاحين', p3: 'باحثة البادية ت /س', p4: 'أبوبكر الصديق', p5: 'ناصر', p6: 'المحروسة' },
+    '2026-12-30': { p1: 'الدير الغربى ت /س', p2: 'دار السلام بكرم عمران', p3: 'حسان بن ثابت', p4: 'قنا المشتركه', p5: 'الراشدين ب سلمان الفارسي', p6: 'الدير الغربى' },
+    '2026-12-31': { p1: 'اللواء محمد عبد الفتاح', p2: 'كرم عمران الجديدة', p3: 'طارق بن زياد', p4: 'السادات', p5: 'الامل بنات', p6: 'المالكي' }
+  },
+  prep: {
+    '2026-12-01': { s1: 'الدير الغربي ع', s2: 'تجارة اولاد عمرو', s3: 'التجارة بنات', s4: 'بمدرسته', s5: 'الاشراف الشرقيه ع', s6: 'عزبة يوسف', s7: 'الدير الغربي ع' },
+    '2026-12-02': { s1: 'الشهيد محمود جمال ت س', s2: 'النور ث', s3: 'تجارة الترامسة', s4: 'محمود بكري ع بالمعنى', s5: 'عمر بن الخطاب ع', s6: 'دندرة', s7: 'نجع عزالي ت.س' },
+    '2026-12-03': { _meeting: 'اجتماع الموجه الاول' },
+    '2026-12-06': { s1: 'نجع العرب ع', s2: 'الطوابية ث', s3: 'التحرير بنين', s4: 'بمدرسته', s5: 'الشهيد مصطفى عباس ت س', s6: 'القناوية الاعدادية المشتركة', s7: 'جيرمن سكول ث' },
+    '2026-12-07': { s1: 'المرزوقي ث', s2: 'جزيرة الطوابية ع', s3: 'صنايع الطويرات بنات', s4: '', s5: 'الشهيد محمد جمال نصاري', s6: 'اسماعيل معتوق', s7: 'قنا الجديدة ث' },
+    '2026-12-08': { s1: 'الاداره', s2: 'جزيرة الطوابية ا', s3: 'فصول نجع منصور بنات', s4: '', s5: 'الجبلاو الثانويه م', s6: 'سيدي عبدالرحيم بنين', s7: 'الدير الشرقي ع بالجبل' },
+    '2026-12-09': { s1: 'التجريبيه بالمنيره', s2: 'الشهيد عبدالرحمن محمد سليم ا', s3: 'الفنية بنات', s4: 'عزبه جبريل ع', s5: 'المخادمة ع بنات', s6: 'الادارة', s7: 'المحروسة ع م' },
+    '2026-12-10': { s1: 'وحده المحروسه ب ج', s2: 'الشيخ حسن ث بالترامسه', s3: 'الزخرفية بنين', s4: 'عمر بن عبدالعزيز الخاصه', s5: 'الاعداديه بنات بقنا', s6: 'القناوية تعليم اساسي', s7: 'باحثة البادية ت.س' },
+    '2026-12-13': { s1: 'جزيرة الطويرات ع', s2: 'السيده زينب ث', s3: 'تجارة الرياح م', s4: 'بمدرسته', s5: 'الصالحيه تعليم اساسي', s6: 'ابنود بنين', s7: 'ام القرى ع بالمنيرة' },
+    '2026-12-14': { s1: 'عائشه المرزوقي ت س', s2: 'الغوصه ع', s3: 'المكانيكية', s4: '', s5: 'العديسية تعليم اساسي', s6: 'سيدي عبدالرحيم بنات', s7: 'عبدالله القرشي ع' },
+    '2026-12-15': { s1: 'الاداره', s2: 'النوافله ع', s3: 'الجبلاو ت س', s4: '', s5: 'الشهيد عبد الله بخيت ت س', s6: 'الامل بنين', s7: 'جاسم ث' },
+    '2026-12-16': { s1: 'فاطمه الدويري ع', s2: 'الحسين ا', s3: 'المهنية بنات', s4: 'الشهيد محمد سيد همام ع', s5: 'أبو بكر الصديق بالجبلاو', s6: 'الترامسة الاعدادية المشتركة', s7: 'ابنود ث' },
+    '2026-12-17': { s1: 'المحروسه ع', s2: 'الفقره ع', s3: 'المهنية بنين', s4: 'السلام ت /س', s5: 'عمر بن الخطاب ع', s6: 'الشيخ حسين', s7: 'الدير الغربي ت س' },
+    '2026-12-20': { s1: 'الطويرات ع', s2: 'الحسين ع', s3: 'حامد سليمان', s4: 'بمدرسته', s5: 'جنوب قنا الاعداديه بنات', s6: 'الاشراف الغربية', s7: 'الشهيد محمود جمال ت س' },
+    '2026-12-21': { s1: 'ابوبكر الصديق ث', s2: 'ابوبكر الصديق ث', s3: 'النور', s4: '', s5: 'أم القرى الثانويه', s6: 'سلمان الفارسي', s7: 'التجريبية الرسمية للغات' },
+    '2026-12-22': { s1: 'الاداره', s2: 'المخادمة ث', s3: 'التجارة بنات', s4: '', s5: 'العسيلية ع', s6: 'اولاد سرور', s7: 'الشهيد خالد رجب ت س' },
+    '2026-12-23': { s1: 'الدير الغربي ت س', s2: 'السلام ث', s3: 'التحرير بنين', s4: 'كرم عمران ع', s5: 'المخادمة ع بنين', s6: 'الطوابية', s7: 'الادارة' },
+    '2026-12-24': { s1: 'ام المؤمنين ع بنات', s2: 'اولاد عمرو ع', s3: 'البياضية ت س', s4: 'عزبه حامد ت /س', s5: 'دندرة الثانويه', s6: 'ابنود بنات', s7: 'عبد الوهاب داوود ت س' },
+    '2026-12-27': { s1: 'المحروسه ث', s2: 'فاطمه الزهراء ث', s3: 'تجارة الرياح م', s4: 'بمدرسته', s5: 'المحروسه الثانويه م', s6: 'النهضة بكرم عمران', s7: 'عمر بن الخطاب بالمنيرة' },
+    '2026-12-28': { s1: 'الشهيد خالد رجب ت س', s2: 'القناوية ث', s3: 'الفنية بنات', s4: '', s5: 'الشهيد محمود سالم ت س', s6: 'ابنود تعليم اساسي', s7: 'الحجيرات الجديدة ع' },
+    '2026-12-29': { s1: 'الاداره', s2: 'اولاد سمك ع', s3: 'الزخرفية بنين', s4: '', s5: 'الجمهورية الثانويه الجديده', s6: 'الجبيل', s7: 'الحجيرات العروبة ب' },
+    '2026-12-30': { s1: 'المهنيه بنات', s2: 'الثانوية بنات', s3: 'المهنية بنات', s4: 'زراعه الصالحيه', s5: 'الإدارة', s6: 'الشويخات', s7: 'الاشراف ث' },
+    '2026-12-31': { s1: 'الامل بنات', s2: 'الشهيد محمود عبدالراضى ا', s3: 'المهتية بنين', s4: 'الامل بنات', s5: 'أبو بكر الصديق بدندرة ت س', s6: 'شهداء الجزيرية', s7: 'ام المؤمنين ع بنات' }
+  }
+};
+
+// ============================================================================
+// 2. APPLICATION STATE & PERSISTENCE
+// ============================================================================
+
+let appState = {
+  activeStage: 'primary', // 'primary' | 'prep'
+  month: 12,
+  year: 2026,
+  master: JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA)),
+  dates: [...DEC_2026_SEED.dates],
+  schedules: {
+    primary: JSON.parse(JSON.stringify(DEC_2026_SEED.primary)),
+    prep: JSON.parse(JSON.stringify(DEC_2026_SEED.prep))
+  }
+};
+
+let modalContext = {
+  dateStr: '',
+  supId: ''
+};
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.master && parsed.schedules) {
+        appState = parsed;
+      }
+    }
+  } catch (e) {
+    console.error('Error loading state:', e);
+  }
+}
+
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {
+    console.error('Error saving state:', e);
+  }
+}
+
+// ============================================================================
+// 3. UI HELPERS (TOASTS, MODALS, FORMATTING)
+// ============================================================================
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  const colors = {
+    success: 'bg-emerald-700 text-white border-emerald-500',
+    warning: 'bg-amber-600 text-white border-amber-400',
+    error: 'bg-rose-700 text-white border-rose-500',
+    info: 'bg-navy-900 text-white border-sky-400'
+  };
+  toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition-all duration-300`;
+  toast.innerHTML = `
+    <span>${message}</span>
+    <button onclick="this.parentElement.remove()" class="text-white/80 hover:text-white font-bold">✕</button>
+  `;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.remove(), 300);
+  }, 4000);
+}
+
+function showConfirmDialog(title, message, onConfirm) {
+  const modal = document.getElementById('confirmModal');
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMessage').textContent = message;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+
+  const okBtn = document.getElementById('confirmOkBtn');
+  const cancelBtn = document.getElementById('confirmCancelBtn');
+
+  const cleanup = () => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    okBtn.onclick = null;
+    cancelBtn.onclick = null;
+  };
+
+  okBtn.onclick = () => {
+    cleanup();
+    onConfirm();
+  };
+  cancelBtn.onclick = cleanup;
+}
+
+function formatArabicDateLabel(isoDate) {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  const dateObj = new Date(y, m - 1, d);
+  const dayName = ARABIC_DAYS[dateObj.getDay()];
+  return `${dayName} ${m}/${d}`;
+}
+
+function generateWorkdaysForMonth(year, month) {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const list = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dt = new Date(year, month - 1, d);
+    const dow = dt.getDay(); // 5 = Friday, 6 = Saturday
+    if (dow !== 5 && dow !== 6) {
+      const mm = String(month).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      list.push(`${year}-${mm}-${dd}`);
+    }
+  }
+  return list;
+}
+
+function normalizeSchoolName(str) {
+  return (str || '').trim().replace(/\s+/g, ' ');
+}
+
+function isExemptFromConflict(schoolName) {
+  const clean = normalizeSchoolName(schoolName);
+  if (!clean) return true;
+  const exemptKeywords = ['الادار', 'الإدار', 'بمدرسته', 'اجتماع'];
+  return exemptKeywords.some(k => clean.includes(k));
+}
+
+// ============================================================================
+// 4. NAVIGATION & STAGE SWITCHING
+// ============================================================================
+
+function toggleInstructions() {
+  const body = document.getElementById('instructionsBody');
+  const chev = document.getElementById('instructionsChevron');
+  body.classList.toggle('hidden');
+  chev.classList.toggle('rotate-180');
+}
+
+function switchTab(tab) {
+  const entryDiv = document.getElementById('tabEntry');
+  const settingsDiv = document.getElementById('tabSettings');
+  const btnEntry = document.getElementById('tabBtnEntry');
+  const btnSettings = document.getElementById('tabBtnSettings');
+
+  if (tab === 'entry') {
+    entryDiv.classList.remove('hidden');
+    settingsDiv.classList.add('hidden');
+    btnEntry.className = 'px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 bg-navy-900 text-white shadow-sm';
+    btnSettings.className = 'px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 text-slate-700 hover:bg-slate-100';
+    renderAllEntryUI();
+  } else {
+    entryDiv.classList.add('hidden');
+    settingsDiv.classList.remove('hidden');
+    btnSettings.className = 'px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 bg-navy-900 text-white shadow-sm';
+    btnEntry.className = 'px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 text-slate-700 hover:bg-slate-100';
+    renderSettingsUI();
+  }
+}
+
+function setActiveStage(stage) {
+  appState.activeStage = stage;
+  saveToStorage();
+
+  const btnP = document.getElementById('stageBtnPrimary');
+  const btnS = document.getElementById('stageBtnPrep');
+  if (stage === 'primary') {
+    btnP.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-navy-900 text-white shadow-sm';
+    btnS.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:text-navy-900';
+  } else {
+    btnS.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-navy-900 text-white shadow-sm';
+    btnP.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:text-navy-900';
+  }
+
+  renderAllEntryUI();
+}
+
+function handleMonthYearChange() {
+  const m = parseInt(document.getElementById('monthSelect').value, 10);
+  const y = parseInt(document.getElementById('yearInput').value, 10) || 2026;
+
+  showConfirmDialog(
+    'تغيير الشهر والسنة',
+    `هل تريد توليد أيام العمل لشهر ${ARABIC_MONTHS[m]} ${y} م (باستبعاد الجمعة والسبت)؟ سيتم الحفاظ على الزيارات المطابقة للتواريخ الجديدة.`,
+    () => {
+      appState.month = m;
+      appState.year = y;
+      appState.dates = generateWorkdaysForMonth(y, m);
+      saveToStorage();
+      renderAllEntryUI();
+      showToast(`تم تحديث الجدول لشهر ${ARABIC_MONTHS[m]} ${y} م`, 'info');
+    }
+  );
+}
+
+// ============================================================================
+// 5. ENTRY FORM & SEARCHABLE SCHOOL COMBOBOX
+// ============================================================================
+
+function renderAllEntryUI() {
+  document.getElementById('headerDirectorate').textContent = appState.master.directorate;
+  document.getElementById('headerDepartment').textContent = appState.master.department;
+  document.getElementById('monthSelect').value = String(appState.month);
+  document.getElementById('yearInput').value = String(appState.year);
+
+  const isPrimary = appState.activeStage === 'primary';
+  const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const schools = isPrimary ? appState.master.primarySchools : appState.master.prepSchools;
+
+  document.getElementById('stageBtnPrimary').textContent = `موجهي الابتدائي (${appState.master.primarySupervisors.length})`;
+  document.getElementById('stageBtnPrep').textContent = `موجهي الإعدادي والثانوي (${appState.master.prepSupervisors.length})`;
+  document.getElementById('schoolCountBadge').textContent = `${schools.length} مدرسة معتمدة`;
+  document.getElementById('tableStageLabel').textContent = isPrimary
+    ? 'جدول موجهي المرحلة الابتدائية'
+    : 'جدول موجهي المرحلة الإعدادية والثانوية';
+
+  // Populate Supervisor dropdown
+  const supSelect = document.getElementById('formSupervisor');
+  const prevSup = supSelect.value;
+  supSelect.innerHTML = supervisors.map(s => `<option value="${s.id}">${s.name} (${s.role})</option>`).join('');
+  if (supervisors.some(s => s.id === prevSup)) {
+    supSelect.value = prevSup;
+  }
+
+  // Populate Dates dropdown
+  const dateSelect = document.getElementById('formDate');
+  const prevDate = dateSelect.value;
+  dateSelect.innerHTML = appState.dates.map(d => `<option value="${d}">${formatArabicDateLabel(d)}</option>`).join('');
+  if (appState.dates.includes(prevDate)) {
+    dateSelect.value = prevDate;
+  }
+
+  onFormSelectionChange();
+  renderScheduleTable();
+}
+
+function onFormSelectionChange() {
+  const supId = document.getElementById('formSupervisor').value;
+  const dateStr = document.getElementById('formDate').value;
+  const schedule = appState.schedules[appState.activeStage];
+  const dayData = schedule[dateStr] || {};
+
+  const input = document.getElementById('formSchoolInput');
+  if (dayData._meeting) {
+    input.value = dayData._meeting;
+  } else {
+    input.value = dayData[supId] || '';
+  }
+  checkFormConflict();
+}
+
+function checkFormConflict() {
+  const supId = document.getElementById('formSupervisor').value;
+  const dateStr = document.getElementById('formDate').value;
+  const schoolVal = normalizeSchoolName(document.getElementById('formSchoolInput').value);
+  const alertBox = document.getElementById('formConflictAlert');
+  const alertText = document.getElementById('formConflictText');
+
+  if (!schoolVal || isExemptFromConflict(schoolVal)) {
+    alertBox.classList.add('hidden');
+    return;
+  }
+
+  const schedule = appState.schedules[appState.activeStage];
+  const dayData = schedule[dateStr] || {};
+  const supervisors = appState.activeStage === 'primary'
+    ? appState.master.primarySupervisors
+    : appState.master.prepSupervisors;
+
+  const conflicts = [];
+  supervisors.forEach(s => {
+    if (s.id !== supId && normalizeSchoolName(dayData[s.id]) === schoolVal) {
+      conflicts.push(s.name);
+    }
+  });
+
+  if (conflicts.length > 0) {
+    alertText.textContent = `تنبيه تعارض: مدرسة "${schoolVal}" مسجلة في نفس اليوم (${formatArabicDateLabel(dateStr)}) للموجه: ${conflicts.join(' و ')}.`;
+    alertBox.classList.remove('hidden');
+  } else {
+    alertBox.classList.add('hidden');
+  }
+}
+
+function handleSchoolSearchInput() {
+  openSchoolDropdown();
+  checkFormConflict();
+}
+
+function openSchoolDropdown() {
+  const dropdown = document.getElementById('schoolDropdown');
+  const query = normalizeSchoolName(document.getElementById('formSchoolInput').value);
+  const schools = appState.activeStage === 'primary'
+    ? appState.master.primarySchools
+    : appState.master.prepSchools;
+
+  const filtered = query
+    ? schools.filter(s => s.includes(query))
+    : schools;
+
+  const exactMatch = schools.some(s => normalizeSchoolName(s) === query);
+
+  let html = '';
+  if (query && !exactMatch) {
+    html += `
+      <div onclick="addNewSchoolAndSelect('${query.replace(/'/g, "\\'")}')" class="p-3 bg-emerald-50 hover:bg-emerald-100 border-b border-emerald-200 cursor-pointer flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold text-emerald-900">+ إضافة "${query}" كمدرسة جديدة</div>
+          <div class="text-[11px] text-emerald-700">سيتم حفظها في القائمة المعتمدة وتسجيلها فوراً</div>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0">إضافة واعتماد</span>
+      </div>
+    `;
+  }
+
+  if (filtered.length === 0 && !query) {
+    html += `<div class="p-3 text-xs text-slate-500 text-center">لا توجد مدارس مسجلة</div>`;
+  } else {
+    html += filtered.map(s => `
+      <div onclick="selectSchoolFromDropdown('${s.replace(/'/g, "\\'")}')" class="px-3.5 py-2.5 hover:bg-sky-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800 border-b border-slate-100 last:border-none flex items-center justify-between">
+        <span>${s}</span>
+        <span class="text-[11px] text-slate-400">اختيار</span>
+      </div>
+    `).join('');
+  }
+
+  dropdown.innerHTML = html;
+  dropdown.classList.remove('hidden');
+}
+
+function selectSchoolFromDropdown(schoolName) {
+  document.getElementById('formSchoolInput').value = schoolName;
+  document.getElementById('schoolDropdown').classList.add('hidden');
+  checkFormConflict();
+}
+
+function addNewSchoolAndSelect(schoolName) {
+  const clean = normalizeSchoolName(schoolName);
+  if (!clean) return;
+  const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
+  if (!appState.master[listKey].includes(clean)) {
+    appState.master[listKey].push(clean);
+    saveToStorage();
+    document.getElementById('schoolCountBadge').textContent = `${appState.master[listKey].length} مدرسة معتمدة`;
+    showToast(`تمت إضافة "${clean}" إلى قائمة المدارس المعتمدة`, 'success');
+  }
+  selectSchoolFromDropdown(clean);
+  saveVisitFromForm();
+}
+
+function clearSchoolInput() {
+  document.getElementById('formSchoolInput').value = '';
+  document.getElementById('formSchoolInput').focus();
+  openSchoolDropdown();
+  checkFormConflict();
+}
+
+// Close dropdown on outside click
+document.addEventListener('click', (e) => {
+  const dropdown = document.getElementById('schoolDropdown');
+  const input = document.getElementById('formSchoolInput');
+  if (dropdown && !dropdown.contains(e.target) && e.target !== input) {
+    dropdown.classList.add('hidden');
+  }
+});
+
+function applyQuickValue(val) {
+  document.getElementById('formSchoolInput').value = val;
+  document.getElementById('schoolDropdown').classList.add('hidden');
+  saveVisitFromForm();
+}
+
+function applyMeetingRow() {
+  const dateStr = document.getElementById('formDate').value;
+  if (!dateStr) return;
+  appState.schedules[appState.activeStage][dateStr] = { _meeting: 'اجتماع الموجه الأول' };
+  document.getElementById('formSchoolInput').value = 'اجتماع الموجه الأول';
+  saveToStorage();
+  renderScheduleTable();
+  showToast(`تم تسجيل اجتماع الموجه الأول لجميع الموجهين يوم ${formatArabicDateLabel(dateStr)}`, 'info');
+}
+
+function saveVisitFromForm() {
+  const supId = document.getElementById('formSupervisor').value;
+  const dateStr = document.getElementById('formDate').value;
+  const schoolVal = normalizeSchoolName(document.getElementById('formSchoolInput').value);
+
+  if (!supId || !dateStr) return;
+
+  const schedule = appState.schedules[appState.activeStage];
+  if (!schedule[dateStr]) schedule[dateStr] = {};
+
+  // If the day was a merged meeting row, convert it back to individual cells
+  if (schedule[dateStr]._meeting) {
+    delete schedule[dateStr]._meeting;
+  }
+
+  schedule[dateStr][supId] = schoolVal;
+
+  // Automatically add new school to master list if user typed a new one and clicked Save
+  if (schoolVal && !isExemptFromConflict(schoolVal)) {
+    const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
+    if (!appState.master[listKey].includes(schoolVal)) {
+      appState.master[listKey].push(schoolVal);
+      document.getElementById('schoolCountBadge').textContent = `${appState.master[listKey].length} مدرسة معتمدة`;
+      showToast(`تمت إضافة "${schoolVal}" للقائمة وحفظ الزيارة`, 'success');
+    } else {
+      showToast('تم حفظ الزيارة في خط السير بنجاح', 'success');
+    }
+  } else {
+    showToast('تم تحديث الخلية بنجاح', 'success');
+  }
+
+  saveToStorage();
+  renderScheduleTable();
+}
+
+function deleteCurrentCell() {
+  const supId = document.getElementById('formSupervisor').value;
+  const dateStr = document.getElementById('formDate').value;
+  const schedule = appState.schedules[appState.activeStage];
+  if (schedule[dateStr]) {
+    delete schedule[dateStr]._meeting;
+    delete schedule[dateStr][supId];
+  }
+  document.getElementById('formSchoolInput').value = '';
+  saveToStorage();
+  renderScheduleTable();
+  showToast('تم مسح الخلية', 'info');
+}
+
+// ============================================================================
+// 6. SCHEDULE TABLE RENDERING & CONFLICT DETECTION
+// ============================================================================
+
+function renderScheduleTable() {
+  const table = document.getElementById('scheduleTable');
+  const isPrimary = appState.activeStage === 'primary';
+  const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const schedule = appState.schedules[appState.activeStage];
+  const colSpanAll = supervisors.length + 1;
+  const monthName = ARABIC_MONTHS[appState.month];
+  const stageTitle = isPrimary
+    ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName} ${appState.year} م`
+    : `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الإعدادية والثانوية) لشهر ${monthName} ${appState.year} م`;
+
+  let totalVisits = 0;
+  let hasAnyConflict = false;
+
+  let html = `
+    <thead>
+      <tr class="bg-slate-100 text-navy-900 font-extrabold">
+        <td colspan="2" class="text-right px-4 py-2 text-sm border-b-0">${appState.master.directorate}</td>
+        <td colspan="${Math.max(1, colSpanAll - 2)}" class="border-b-0 bg-white"></td>
+      </tr>
+      <tr class="bg-slate-100 text-navy-900 font-extrabold">
+        <td colspan="2" class="text-right px-4 py-2 text-sm">${appState.master.department}</td>
+        <td colspan="${Math.max(1, colSpanAll - 2)}" class="bg-white"></td>
+      </tr>
+      <tr class="bg-navy-900 text-white font-extrabold text-base">
+        <th colspan="${colSpanAll}" class="py-3.5 px-4 text-center text-sm sm:text-base">${stageTitle}</th>
+      </tr>
+      <!-- Supervisor Names Row -->
+      <tr class="bg-slate-200 text-navy-900 font-extrabold">
+        <th rowspan="${isPrimary ? 3 : 2}" class="bg-slate-300 text-navy-900 min-w-[125px] w-32 text-sm">التاريخ</th>
+        ${supervisors.map(s => `<th class="min-w-[130px] text-xs sm:text-sm py-2.5 px-2">${s.name}</th>`).join('')}
+      </tr>
+      <!-- Supervisor Roles Row -->
+      <tr class="bg-slate-100 text-slate-800 font-bold text-xs">
+        ${supervisors.map(s => `<th class="py-2 px-2">${s.role}</th>`).join('')}
+      </tr>
+      ${isPrimary ? `
+      <!-- Supervisor Codes Row (Primary only as in original Excel) -->
+      <tr class="bg-amber-50/70 text-amber-950 font-bold text-xs">
+        ${supervisors.map(s => `<th class="py-1.5 px-2">${s.code || '-'}</th>`).join('')}
+      </tr>
+      ` : ''}
+    </thead>
+    <tbody>
+  `;
+
+  appState.dates.forEach(dateStr => {
+    const dayData = schedule[dateStr] || {};
+    const dateLabel = formatArabicDateLabel(dateStr);
+
+    // Check if merged meeting row
+    if (dayData._meeting) {
+      html += `
+        <tr class="bg-amber-100/80 font-extrabold text-amber-950">
+          <td class="bg-slate-50 font-bold text-slate-900 whitespace-nowrap relative group">
+            <span>${dateLabel}</span>
+            <button onclick="removeDateRow('${dateStr}')" title="حذف هذا اليوم" class="no-print opacity-0 group-hover:opacity-100 absolute left-1 top-1/2 -translate-y-1/2 text-rose-600 hover:bg-rose-100 rounded px-1 text-xs">✕</button>
+          </td>
+          <td colspan="${supervisors.length}" onclick="openCellModal('${dateStr}', '${supervisors[0]?.id || ''}')" class="excel-cell-hover py-3 text-center text-sm">
+            ${dayData._meeting}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    // Count occurrences on this day to highlight duplicates
+    const counts = {};
+    supervisors.forEach(s => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      if (val && !isExemptFromConflict(val)) {
+        counts[val] = (counts[val] || 0) + 1;
+      }
+    });
+
+    html += `<tr class="bg-white hover:bg-slate-50/60 transition">`;
+    html += `
+      <td class="bg-slate-50 font-bold text-slate-900 whitespace-nowrap relative group">
+        <span>${dateLabel}</span>
+        <button onclick="removeDateRow('${dateStr}')" title="حذف هذا اليوم" class="no-print opacity-0 group-hover:opacity-100 absolute left-1 top-1/2 -translate-y-1/2 text-rose-600 hover:bg-rose-100 rounded px-1 text-xs">✕</button>
+      </td>
+    `;
+
+    supervisors.forEach(s => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      if (val) totalVisits++;
+      const isConflict = val && counts[val] > 1;
+      if (isConflict) hasAnyConflict = true;
+
+      html += `
+        <td onclick="openCellModal('${dateStr}', '${s.id}')"
+            title="${isConflict ? 'تنبيه: هذه المدرسة مكررة مع موجه آخر في نفس اليوم!' : 'اضغط للتعديل'}"
+            class="excel-cell-hover font-semibold text-slate-800 ${isConflict ? 'conflict-cell' : ''}">
+          ${val || '<span class="text-slate-300 text-xs no-print">+</span>'}
+        </td>
+      `;
+    });
+
+    html += `</tr>`;
+  });
+
+  // Official Signature Footer Row (Matches Row 30-31 in Excel)
+  const midColSpan = Math.max(1, supervisors.length - 2);
+  html += `
+    </tbody>
+    <tfoot>
+      <tr class="bg-slate-100 font-extrabold text-navy-900">
+        <td class="py-5 bg-white"></td>
+        <td class="py-5 text-center text-sm">الموجه الاول</td>
+        <td colspan="${midColSpan}" class="py-5 bg-white"></td>
+        <td class="py-5 text-center text-sm">يعتمد مدير عام الادارة</td>
+      </tr>
+    </tfoot>
+  `;
+
+  table.innerHTML = html;
+
+  document.getElementById('statsBadge').textContent = `إجمالي الزيارات المسجلة: ${totalVisits}`;
+  const conflictBadge = document.getElementById('conflictSummaryBadge');
+  if (hasAnyConflict) {
+    conflictBadge.classList.remove('hidden');
+  } else {
+    conflictBadge.classList.add('hidden');
+  }
+}
+
+function removeDateRow(dateStr) {
+  showConfirmDialog(
+    'حذف تاريخ من الجدول',
+    `هل تريد حذف يوم ${formatArabicDateLabel(dateStr)} من الجدول؟`,
+    () => {
+      appState.dates = appState.dates.filter(d => d !== dateStr);
+      saveToStorage();
+      renderAllEntryUI();
+      showToast('تم حذف اليوم من الجدول', 'info');
+    }
+  );
+}
+
+function addCustomDatePrompt() {
+  const modal = document.getElementById('addDateModal');
+  const mm = String(appState.month).padStart(2, '0');
+  document.getElementById('customDatePicker').value = `${appState.year}-${mm}-01`;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function confirmAddCustomDate() {
+  const val = document.getElementById('customDatePicker').value;
+  if (!val) return;
+  if (!appState.dates.includes(val)) {
+    appState.dates.push(val);
+    appState.dates.sort();
+    saveToStorage();
+    renderAllEntryUI();
+    showToast(`تمت إضافة يوم ${formatArabicDateLabel(val)}`, 'success');
+  } else {
+    showToast('هذا التاريخ موجود بالفعل في الجدول', 'warning');
+  }
+  document.getElementById('addDateModal').classList.add('hidden');
+  document.getElementById('addDateModal').classList.remove('flex');
+}
+
+// ============================================================================
+// 7. INLINE CELL MODAL EDITING
+// ============================================================================
+
+function openCellModal(dateStr, supId) {
+  modalContext = { dateStr, supId };
+  const supervisors = appState.activeStage === 'primary'
+    ? appState.master.primarySupervisors
+    : appState.master.prepSupervisors;
+  const sup = supervisors.find(s => s.id === supId) || supervisors[0];
+
+  document.getElementById('modalCellSubtitle').textContent = `${sup.name} • ${formatArabicDateLabel(dateStr)}`;
+
+  const dayData = appState.schedules[appState.activeStage][dateStr] || {};
+  const currentVal = dayData._meeting ? dayData._meeting : (dayData[sup.id] || '');
+  document.getElementById('modalSchoolInput').value = currentVal;
+
+  handleModalSchoolSearch();
+  const modal = document.getElementById('cellEditModal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  setTimeout(() => document.getElementById('modalSchoolInput').focus(), 50);
+}
+
+function closeCellModal() {
+  const modal = document.getElementById('cellEditModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function handleModalSchoolSearch() {
+  const query = normalizeSchoolName(document.getElementById('modalSchoolInput').value);
+  const schools = appState.activeStage === 'primary'
+    ? appState.master.primarySchools
+    : appState.master.prepSchools;
+
+  const filtered = query ? schools.filter(s => s.includes(query)) : schools;
+  const exactMatch = schools.some(s => normalizeSchoolName(s) === query);
+
+  let html = '';
+  if (query && !exactMatch) {
+    html += `
+      <div onclick="selectModalSchool('${query.replace(/'/g, "\\'")}', true)" class="p-2.5 bg-emerald-50 hover:bg-emerald-100 border-b border-emerald-200 cursor-pointer flex items-center justify-between">
+        <span class="text-xs font-extrabold text-emerald-900">+ اعتماد "${query}" كمدرسة جديدة</span>
+        <span class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded font-bold">إضافة</span>
+      </div>
+    `;
+  }
+
+  html += filtered.map(s => `
+    <div onclick="selectModalSchool('${s.replace(/'/g, "\\'")}', false)" class="px-3 py-2 hover:bg-sky-50 cursor-pointer text-xs font-semibold text-slate-800 border-b border-slate-100 last:border-none">
+      ${s}
+    </div>
+  `).join('');
+
+  document.getElementById('modalSchoolDropdown').innerHTML = html;
+
+  // Conflict check inside modal
+  const warnBox = document.getElementById('modalConflictWarning');
+  if (query && !isExemptFromConflict(query)) {
+    const dayData = appState.schedules[appState.activeStage][modalContext.dateStr] || {};
+    const supervisors = appState.activeStage === 'primary'
+      ? appState.master.primarySupervisors
+      : appState.master.prepSupervisors;
+    const dup = supervisors.filter(s => s.id !== modalContext.supId && normalizeSchoolName(dayData[s.id]) === query);
+    if (dup.length > 0) {
+      warnBox.textContent = `تنبيه: هذه المدرسة مسجلة في نفس اليوم للموجه: ${dup.map(d => d.name).join(' و ')}`;
+      warnBox.classList.remove('hidden');
+    } else {
+      warnBox.classList.add('hidden');
+    }
+  } else {
+    warnBox.classList.add('hidden');
+  }
+}
+
+function selectModalSchool(name, addToMaster) {
+  document.getElementById('modalSchoolInput').value = name;
+  if (addToMaster) {
+    const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
+    if (!appState.master[listKey].includes(name)) {
+      appState.master[listKey].push(name);
+      showToast(`تمت إضافة "${name}" لقائمة المدارس المعتمدة`, 'success');
+    }
+  }
+  saveModalCell();
+}
+
+function setModalQuick(val) {
+  document.getElementById('modalSchoolInput').value = val;
+  saveModalCell();
+}
+
+function setModalMeetingRow() {
+  appState.schedules[appState.activeStage][modalContext.dateStr] = { _meeting: 'اجتماع الموجه الأول' };
+  saveToStorage();
+  closeCellModal();
+  renderAllEntryUI();
+  showToast('تم تسجيل اجتماع الموجه الأول لليوم بالكامل', 'info');
+}
+
+function clearModalCell() {
+  const schedule = appState.schedules[appState.activeStage];
+  if (schedule[modalContext.dateStr]) {
+    delete schedule[modalContext.dateStr]._meeting;
+    delete schedule[modalContext.dateStr][modalContext.supId];
+  }
+  saveToStorage();
+  closeCellModal();
+  renderAllEntryUI();
+  showToast('تم مسح الخلية', 'info');
+}
+
+function saveModalCell() {
+  const val = normalizeSchoolName(document.getElementById('modalSchoolInput').value);
+  const schedule = appState.schedules[appState.activeStage];
+  if (!schedule[modalContext.dateStr]) schedule[modalContext.dateStr] = {};
+  delete schedule[modalContext.dateStr]._meeting;
+  schedule[modalContext.dateStr][modalContext.supId] = val;
+
+  if (val && !isExemptFromConflict(val)) {
+    const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
+    if (!appState.master[listKey].includes(val)) {
+      appState.master[listKey].push(val);
+    }
+  }
+
+  saveToStorage();
+  closeCellModal();
+  renderAllEntryUI();
+  showToast('تم حفظ التعديل بنجاح', 'success');
+}
+
+// ============================================================================
+// 8. MASTER DATA SETTINGS & PERSISTENCE
+// ============================================================================
+
+function renderSettingsUI() {
+  document.getElementById('settingDirectorate').value = appState.master.directorate;
+  document.getElementById('settingDepartment').value = appState.master.department;
+
+  renderSupervisorsEditor('primary', 'primarySupervisorsEditor');
+  renderSupervisorsEditor('prep', 'prepSupervisorsEditor');
+  renderSchoolsEditor('primary', 'primarySchoolsListEditor', 'settingsPrimarySchoolsCount');
+  renderSchoolsEditor('prep', 'prepSchoolsListEditor', 'settingsPrepSchoolsCount');
+}
+
+function renderSupervisorsEditor(stage, containerId) {
+  const list = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const container = document.getElementById(containerId);
+
+  container.innerHTML = list.map((sup, idx) => `
+    <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200">
+      <input type="text" value="${sup.name}" onchange="updateSupervisorField('${stage}', ${idx}, 'name', this.value)" placeholder="اسم الموجه" class="col-span-5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
+      <input type="text" value="${sup.role}" onchange="updateSupervisorField('${stage}', ${idx}, 'role', this.value)" placeholder="الصفة" class="col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold" />
+      <input type="text" value="${sup.code || ''}" onchange="updateSupervisorField('${stage}', ${idx}, 'code', this.value)" placeholder="الكود" class="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-center" />
+      <button onclick="removeSupervisorRow('${stage}', ${idx})" title="حذف" class="col-span-1 text-rose-600 hover:bg-rose-100 rounded-lg py-1.5 font-bold text-xs">✕</button>
+    </div>
+  `).join('');
+}
+
+function updateSupervisorField(stage, idx, field, val) {
+  const list = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  list[idx][field] = val.trim();
+}
+
+function addSupervisorRow(stage) {
+  const list = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const prefix = stage === 'primary' ? 'p' : 's';
+  list.push({
+    id: `${prefix}_${Date.now()}`,
+    name: 'ا / موجه جديد',
+    role: stage === 'primary' ? 'موجه إبتدائي' : 'موجه إعدادي',
+    code: ''
+  });
+  renderSettingsUI();
+}
+
+function removeSupervisorRow(stage, idx) {
+  const list = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  if (list.length <= 1) {
+    showToast('يجب الإبقاء على موجه واحد على الأقل', 'warning');
+    return;
+  }
+  list.splice(idx, 1);
+  renderSettingsUI();
+}
+
+function renderSchoolsEditor(stage, containerId, countId) {
+  const list = stage === 'primary' ? appState.master.primarySchools : appState.master.prepSchools;
+  document.getElementById(countId).textContent = list.length;
+  const container = document.getElementById(containerId);
+
+  container.innerHTML = list.map((school, idx) => `
+    <span class="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-800">
+      <span>${school}</span>
+      <button onclick="removeSchoolFromSettings('${stage}', ${idx})" class="text-rose-500 hover:text-rose-700 font-bold">×</button>
+    </span>
+  `).join('');
+}
+
+function addSchoolFromSettings(stage) {
+  const inputId = stage === 'primary' ? 'newPrimarySchoolInput' : 'newPrepSchoolInput';
+  const val = normalizeSchoolName(document.getElementById(inputId).value);
+  if (!val) return;
+  const list = stage === 'primary' ? appState.master.primarySchools : appState.master.prepSchools;
+  if (!list.includes(val)) {
+    list.push(val);
+    document.getElementById(inputId).value = '';
+    saveToStorage();
+    renderSettingsUI();
+    showToast(`تمت إضافة "${val}" وتثبيتها`, 'success');
+  } else {
+    showToast('المدرسة موجودة بالفعل في القائمة', 'warning');
+  }
+}
+
+function removeSchoolFromSettings(stage, idx) {
+  const list = stage === 'primary' ? appState.master.primarySchools : appState.master.prepSchools;
+  list.splice(idx, 1);
+  saveToStorage();
+  renderSettingsUI();
+}
+
+function saveMasterDataSettings() {
+  appState.master.directorate = document.getElementById('settingDirectorate').value.trim() || 'إدارة قنا التعليمية';
+  appState.master.department = document.getElementById('settingDepartment').value.trim() || 'توجيه الدراسات الاجتماعية';
+  saveToStorage();
+  renderAllEntryUI();
+  showToast('تم تثبيت وحفظ جميع البيانات الأساسية وقوائم المدارس بنجاح', 'success');
+}
+
+function confirmResetDefaults() {
+  showConfirmDialog(
+    'استعادة البيانات الافتراضية',
+    'هل أنت متأكد من استعادة قائمة السادة الموجهين وقوائم المدارس الافتراضية الأصلية؟',
+    () => {
+      appState.master = JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA));
+      saveToStorage();
+      renderSettingsUI();
+      renderAllEntryUI();
+      showToast('تمت استعادة البيانات الأساسية الافتراضية', 'info');
+    }
+  );
+}
+
+function confirmLoadDec2026Data() {
+  showConfirmDialog(
+    'تحميل بيانات ديسمبر 2026 الكاملة',
+    'سيتم تحميل خط سير شهر ديسمبر 2026 بالكامل للمرحلتين (الابتدائية والإعدادية والثانوية) كما في الملف الأصلي. هل تريد المتابعة؟',
+    () => {
+      appState.month = 12;
+      appState.year = 2026;
+      appState.dates = [...DEC_2026_SEED.dates];
+      appState.schedules = {
+        primary: JSON.parse(JSON.stringify(DEC_2026_SEED.primary)),
+        prep: JSON.parse(JSON.stringify(DEC_2026_SEED.prep))
+      };
+      saveToStorage();
+      renderAllEntryUI();
+      showToast('تم تحميل بيانات ديسمبر 2026 الكاملة بنجاح', 'success');
+    }
+  );
+}
+
+function confirmClearCurrentSchedule() {
+  const label = appState.activeStage === 'primary' ? 'المرحلة الابتدائية' : 'المرحلة الإعدادية والثانوية';
+  showConfirmDialog(
+    'تفريغ الجدول الحالي',
+    `هل تريد مسح جميع الزيارات المسجلة في جدول ${label} لبدء خط سير جديد فارغ؟ (ستظل بيانات الموجهين وقوائم المدارس مثبتة).`,
+    () => {
+      appState.schedules[appState.activeStage] = {};
+      saveToStorage();
+      renderAllEntryUI();
+      showToast(`تم تفريغ جدول ${label} بنجاح`, 'info');
+    }
+  );
+}
+
+// ============================================================================
+// 9. PURE JAVASCRIPT OPENXML (.XLSX) GENERATOR (ZERO EXTERNAL DEPENDENCIES)
+//    Produces a 100% genuine, valid Microsoft Excel .xlsx ZIP archive with:
+//    - Two worksheets: "موجهي الابتدائي" & "موجهي الاعدادي"
+//    - rightToLeft="1" view
+//    - Exact cell merges (A1:B1, A2:B2, A3:G3, A4:A6, meeting rows, footer signatures)
+//    - Thin borders, centered alignment, wrapText, header fills, column widths & row heights
+// ============================================================================
+
+function xmlEscape(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function colIndexToLetter(colIdx) {
+  // 1-based index -> A, B, C...
+  let temp = '';
+  let letter = '';
+  while (colIdx > 0) {
+    temp = (colIdx - 1) % 26;
+    letter = String.fromCharCode(temp + 65) + letter;
+    colIdx = (colIdx - temp - 1) / 26;
+  }
+  return letter;
+}
+
+// CRC32 Table for valid ZIP file construction
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[i] = c;
+  }
+  return table;
+})();
+
+function crc32(uint8Arr) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < uint8Arr.length; i++) {
+    crc = CRC32_TABLE[(crc ^ uint8Arr[i]) & 0xFF] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZipArchive(files) {
+  // files: Array of { name: string, data: Uint8Array }
+  const encoder = new TextEncoder();
+  const localFileChunks = [];
+  const centralDirChunks = [];
+  let offset = 0;
+
+  files.forEach(file => {
+    const nameBytes = encoder.encode(file.name);
+    const dataBytes = file.data;
+    const checksum = crc32(dataBytes);
+
+    // Local File Header (30 bytes + name)
+    const lfh = new ArrayBuffer(30);
+    const lfhView = new DataView(lfh);
+    lfhView.setUint32(0, 0x04034b50, true); // Local file header signature
+    lfhView.setUint16(4, 20, true);         // Version needed to extract
+    lfhView.setUint16(6, 0x0800, true);     // UTF-8 filename flag
+    lfhView.setUint16(8, 0, true);          // Compression method: STORE (0)
+    lfhView.setUint16(10, 0, true);         // Mod time
+    lfhView.setUint16(12, 0x0021, true);    // Mod date
+    lfhView.setUint32(14, checksum, true);  // CRC-32
+    lfhView.setUint32(18, dataBytes.length, true); // Compressed size
+    lfhView.setUint32(22, dataBytes.length, true); // Uncompressed size
+    lfhView.setUint16(26, nameBytes.length, true); // File name length
+    lfhView.setUint16(28, 0, true);         // Extra field length
+
+    localFileChunks.push(new Uint8Array(lfh), nameBytes, dataBytes);
+
+    // Central Directory File Header (46 bytes + name)
+    const cdfh = new ArrayBuffer(46);
+    const cdfhView = new DataView(cdfh);
+    cdfhView.setUint32(0, 0x02014b50, true); // Central dir signature
+    cdfhView.setUint16(4, 20, true);         // Version made by
+    cdfhView.setUint16(6, 20, true);         // Version needed
+    cdfhView.setUint16(8, 0x0800, true);     // UTF-8 flag
+    cdfhView.setUint16(10, 0, true);         // Compression: STORE
+    cdfhView.setUint16(12, 0, true);         // Mod time
+    cdfhView.setUint16(14, 0x0021, true);    // Mod date
+    cdfhView.setUint32(16, checksum, true);  // CRC-32
+    cdfhView.setUint32(20, dataBytes.length, true); // Compressed size
+    cdfhView.setUint32(24, dataBytes.length, true); // Uncompressed size
+    cdfhView.setUint16(28, nameBytes.length, true); // File name length
+    cdfhView.setUint16(30, 0, true);         // Extra field length
+    cdfhView.setUint16(32, 0, true);         // File comment length
+    cdfhView.setUint16(34, 0, true);         // Disk number start
+    cdfhView.setUint16(36, 0, true);         // Internal file attributes
+    cdfhView.setUint32(38, 0, true);         // External file attributes
+    cdfhView.setUint32(42, offset, true);    // Relative offset of local header
+
+    centralDirChunks.push(new Uint8Array(cdfh), nameBytes);
+    offset += 30 + nameBytes.length + dataBytes.length;
+  });
+
+  const centralDirStart = offset;
+  let centralDirSize = 0;
+  centralDirChunks.forEach(c => centralDirSize += c.length);
+
+  // End of Central Directory Record (22 bytes)
+  const eocd = new ArrayBuffer(22);
+  const eocdView = new DataView(eocd);
+  eocdView.setUint32(0, 0x06054b50, true);
+  eocdView.setUint16(4, 0, true);
+  eocdView.setUint16(6, 0, true);
+  eocdView.setUint16(8, files.length, true);
+  eocdView.setUint16(10, files.length, true);
+  eocdView.setUint32(12, centralDirSize, true);
+  eocdView.setUint32(16, centralDirStart, true);
+  eocdView.setUint16(20, 0, true);
+
+  return new Blob([...localFileChunks, ...centralDirChunks, new Uint8Array(eocd)], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+}
+
+function buildWorksheetXML(stage) {
+  const isPrimary = stage === 'primary';
+  const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const schedule = appState.schedules[stage];
+  const totalCols = supervisors.length + 1;
+  const lastColLetter = colIndexToLetter(totalCols);
+  const monthName = ARABIC_MONTHS[appState.month];
+  const titleText = isPrimary
+    ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName}  ${appState.year} م`
+    : `خط سير السادة موجهي الدراسات الاجتماعية( المرحلة الإعدادية والثانوية) لشهر ${monthName}  ${appState.year} م`;
+
+  const merges = [];
+  const rowsXml = [];
+
+  // Style indices defined in styles.xml:
+  // 0: default
+  // 1: Top Header right-aligned bold (Directorate / Dept)
+  // 2: Main Title banner (Navy/Blue tint, bold 14pt, bordered, centered)
+  // 3: Table Header (Gray/Blue fill, bold 12pt, thin border, centered, wrapText)
+  // 4: Data Cell (Regular/Bold 11pt, thin border, centered, wrapText)
+  // 5: Meeting Row (Amber fill, bold 12pt, thin border, centered)
+  // 6: Signature Footer (Bold 12pt, centered, no border)
+  // 7: Conflict Cell (Light Red fill, dark red bold text, thin border, centered)
+
+  const makeRow = (rowNum, height, cellsXml) =>
+    `<row r="${rowNum}" ht="${height}" customHeight="1">${cellsXml}</row>`;
+
+  const makeInlineCell = (colIdx, rowNum, text, styleIdx) => {
+    const ref = `${colIndexToLetter(colIdx)}${rowNum}`;
+    if (text === null || text === undefined || text === '') {
+      return `<c r="${ref}" s="${styleIdx}"/>`;
+    }
+    return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t>${xmlEscape(text)}</t></is></c>`;
+  };
+
+  // Row 1: Directorate (Merged A1:B1 or A1:C1)
+  const topMergeEnd = isPrimary ? 'B' : 'C';
+  merges.push(`A1:${topMergeEnd}1`);
+  let r1Cells = makeInlineCell(1, 1, `    ${appState.master.directorate} `, 1);
+  for (let c = 2; c <= (isPrimary ? 2 : 3); c++) r1Cells += makeInlineCell(c, 1, '', 1);
+  rowsXml.push(makeRow(1, 32, r1Cells));
+
+  // Row 2: Department (Merged A2:B2 or A2:C2)
+  merges.push(`A2:${topMergeEnd}2`);
+  let r2Cells = makeInlineCell(1, 2, `     ${appState.master.department}`, 1);
+  for (let c = 2; c <= (isPrimary ? 2 : 3); c++) r2Cells += makeInlineCell(c, 2, '', 1);
+  rowsXml.push(makeRow(2, 30, r2Cells));
+
+  // Row 3: Main Title (Merged A3:G3 or A3:H3)
+  merges.push(`A3:${lastColLetter}3`);
+  let r3Cells = makeInlineCell(1, 3, titleText, 2);
+  for (let c = 2; c <= totalCols; c++) r3Cells += makeInlineCell(c, 3, '', 2);
+  rowsXml.push(makeRow(3, 44, r3Cells));
+
+  // Rows 4-6: Table Header (A4:A6 merged for "التاريخ")
+  merges.push('A4:A6');
+
+  // Row 4: Supervisor Names
+  let r4Cells = makeInlineCell(1, 4, 'التاريخ', 3);
+  supervisors.forEach((s, idx) => {
+    r4Cells += makeInlineCell(idx + 2, 4, s.name, 3);
+  });
+  rowsXml.push(makeRow(4, 48, r4Cells));
+
+  // Row 5: Supervisor Roles
+  let r5Cells = makeInlineCell(1, 5, '', 3);
+  supervisors.forEach((s, idx) => {
+    r5Cells += makeInlineCell(idx + 2, 5, s.role, 3);
+  });
+  rowsXml.push(makeRow(5, 34, r5Cells));
+
+  // Row 6: Supervisor Codes (Primary has codes, Prep has blank/code)
+  let r6Cells = makeInlineCell(1, 6, '', 3);
+  supervisors.forEach((s, idx) => {
+    r6Cells += makeInlineCell(idx + 2, 6, s.code || '', 3);
+  });
+  rowsXml.push(makeRow(6, isPrimary ? 30 : 22, r6Cells));
+
+  // Data Rows starting at Row 7
+  let currentRow = 7;
+  appState.dates.forEach(dateStr => {
+    const dayData = schedule[dateStr] || {};
+    const dateLabel = formatArabicDateLabel(dateStr);
+
+    if (dayData._meeting) {
+      merges.push(`B${currentRow}:${lastColLetter}${currentRow}`);
+      let cells = makeInlineCell(1, currentRow, dateLabel, 4);
+      cells += makeInlineCell(2, currentRow, dayData._meeting, 5);
+      for (let c = 3; c <= totalCols; c++) {
+        cells += makeInlineCell(c, currentRow, '', 5);
+      }
+      rowsXml.push(makeRow(currentRow, 34, cells));
+      currentRow++;
+      return;
+    }
+
+    // Check duplicates on this day
+    const counts = {};
+    supervisors.forEach(s => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      if (val && !isExemptFromConflict(val)) {
+        counts[val] = (counts[val] || 0) + 1;
+      }
+    });
+
+    let cells = makeInlineCell(1, currentRow, dateLabel, 4);
+    supervisors.forEach((s, idx) => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      const isConflict = val && counts[val] > 1;
+      cells += makeInlineCell(idx + 2, currentRow, val, isConflict ? 7 : 4);
+    });
+    rowsXml.push(makeRow(currentRow, 42, cells));
+    currentRow++;
+  });
+
+  // Signature Footer Rows (Merged B{r}:B{r+1} for "الموجه الاول" & lastCol-1 merged vertically for "يعتمد مدير عام الادارة")
+  const sigRow1 = currentRow;
+  const sigRow2 = currentRow + 1;
+  const directorColIdx = Math.max(3, totalCols - 1);
+  const directorColLetter = colIndexToLetter(directorColIdx);
+
+  merges.push(`B${sigRow1}:B${sigRow2}`);
+  merges.push(`${directorColLetter}${sigRow1}:${directorColLetter}${sigRow2}`);
+
+  let s1Cells = makeInlineCell(1, sigRow1, '', 0);
+  s1Cells += makeInlineCell(2, sigRow1, 'الموجه الاول', 6);
+  for (let c = 3; c <= totalCols; c++) {
+    if (c === directorColIdx) {
+      s1Cells += makeInlineCell(c, sigRow1, 'يعتمد مدير عام الادارة', 6);
+    } else {
+      s1Cells += makeInlineCell(c, sigRow1, '', 0);
+    }
+  }
+  rowsXml.push(makeRow(sigRow1, 28, s1Cells));
+
+  let s2Cells = '';
+  for (let c = 1; c <= totalCols; c++) {
+    s2Cells += makeInlineCell(c, sigRow2, '', (c === 2 || c === directorColIdx) ? 6 : 0);
+  }
+  rowsXml.push(makeRow(sigRow2, 28, s2Cells));
+
+  // Column widths
+  let colsXml = '<cols>';
+  colsXml += `<col min="1" max="1" width="22" customWidth="1"/>`;
+  for (let c = 2; c <= totalCols; c++) {
+    colsXml += `<col min="${c}" max="${c}" width="26" customWidth="1"/>`;
+  }
+  colsXml += '</cols>';
+
+  const mergeXml = merges.length
+    ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
+    : '';
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheetViews>
+    <sheetView rightToLeft="1" workbookViewId="0"/>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="25"/>
+  ${colsXml}
+  <sheetData>
+    ${rowsXml.join('\n    ')}
+  </sheetData>
+  ${mergeXml}
+  <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>
+</worksheet>`;
+}
+
+function exportToExcelOpenXML() {
+  try {
+    const encoder = new TextEncoder();
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="موجهي الابتدائي" sheetId="1" r:id="rId1"/>
+    <sheet name="موجهي الاعدادي" sheetId="2" r:id="rId2"/>
+  </sheets>
+</workbook>`;
+
+    const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="5">
+    <font><sz val="11"/><name val="Arial"/></font>
+    <font><b/><sz val="13"/><color rgb="FF0F2542"/><name val="Arial"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FF991B1B"/><name val="Arial"/></font>
+  </fonts>
+  <fills count="6">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F2542"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FF000000"/></left>
+      <right style="thin"><color rgb="FF000000"/></right>
+      <top style="thin"><color rgb="FF000000"/></top>
+      <bottom style="thin"><color rgb="FF000000"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+  </cellStyleXfs>
+  <cellXfs count="8">
+    <!-- 0: Default -->
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <!-- 1: Directorate / Dept Top Header -->
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">
+      <alignment horizontal="right" vertical="center"/>
+    </xf>
+    <!-- 2: Main Title Banner -->
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">
+      <alignment horizontal="center" vertical="center" wrapText="1"/>
+    </xf>
+    <!-- 3: Table Column Headers -->
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">
+      <alignment horizontal="center" vertical="center" wrapText="1"/>
+    </xf>
+    <!-- 4: Data Cell -->
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">
+      <alignment horizontal="center" vertical="center" wrapText="1"/>
+    </xf>
+    <!-- 5: Meeting Row -->
+    <xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">
+      <alignment horizontal="center" vertical="center" wrapText="1"/>
+    </xf>
+    <!-- 6: Signature Footer -->
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">
+      <alignment horizontal="center" vertical="center" wrapText="1"/>
+    </xf>
+    <!-- 7: Conflict Cell -->
+    <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">
+      <alignment horizontal="center" vertical="center" wrapText="1"/>
+    </xf>
+  </cellXfs>
+</styleSheet>`;
+
+    const sheet1Xml = buildWorksheetXML('primary');
+    const sheet2Xml = buildWorksheetXML('prep');
+
+    const zipBlob = buildZipArchive([
+      { name: '[Content_Types].xml', data: encoder.encode(contentTypesXml) },
+      { name: '_rels/.rels', data: encoder.encode(rootRelsXml) },
+      { name: 'xl/workbook.xml', data: encoder.encode(workbookXml) },
+      { name: 'xl/_rels/workbook.xml.rels', data: encoder.encode(workbookRelsXml) },
+      { name: 'xl/styles.xml', data: encoder.encode(stylesXml) },
+      { name: 'xl/worksheets/sheet1.xml', data: encoder.encode(sheet1Xml) },
+      { name: 'xl/worksheets/sheet2.xml', data: encoder.encode(sheet2Xml) }
+    ]);
+
+    const monthName = ARABIC_MONTHS[appState.month];
+    const fileName = `خط سير السادة الموجهين ${monthName} ${appState.year}.xlsx`;
+
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    showToast(`تم تصدير ملف الإكسيل "${fileName}" بالورقتين والتنسيق الرسمي بنجاح!`, 'success');
+  } catch (err) {
+    console.error('Excel export error:', err);
+    showToast('حدث خطأ أثناء إنشاء ملف الإكسيل: ' + err.message, 'error');
+  }
+}
+
+// ============================================================================
+// 10. INITIALIZATION
+// ============================================================================
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadFromStorage();
+  renderAllEntryUI();
+});
+</script>
+</body>
+</html>
