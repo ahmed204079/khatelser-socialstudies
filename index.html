@@ -2,15 +2,16 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>نظام خط سير السادة الموجهين - توجيه الدراسات الاجتماعية بإدارة قنا التعليمية</title>
-  <!-- Tailwind CSS -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2542" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="خط سير الموجهين" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link id="dynamicManifestLink" rel="manifest" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" />
+  <title>نظام تسجيل وتصدير خط سير السادة الموجهين - توجيه الدراسات الاجتماعية بإدارة قنا التعليمية</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Font: Cairo & Tajawal for crisp Arabic UI -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <!-- SheetJS fallback library -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 
   <script>
@@ -121,6 +122,43 @@
         print-color-adjust: exact !important;
       }
     }
+
+    /* Mobile & Standalone App Optimizations */
+    @media (max-width: 768px) {
+      body {
+        padding-bottom: env(safe-area-inset-bottom, 16px);
+      }
+      .excel-table th,
+      .excel-table td {
+        padding: 10px 8px;
+        font-size: 0.85rem;
+        min-height: 44px;
+      }
+      button,
+      select,
+      input[type="text"],
+      input[type="number"],
+      input[type="date"] {
+        min-height: 44px;
+      }
+    }
+
+    body.is-standalone-app .standalone-compact-hide {
+      display: none !important;
+    }
+
+    body.is-standalone-app header {
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+
+    @keyframes pulseSave {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+    .save-pulse {
+      animation: pulseSave 0.45s ease;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -166,14 +204,26 @@
         </div>
 
         <!-- Primary Action Buttons -->
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button onclick="exportToExcelOpenXML()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition text-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            <span>تصدير إلى Excel (.xlsx)</span>
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <!-- Auto-Save Live Status Pill -->
+          <div id="autoSaveIndicator" class="flex items-center gap-2 bg-white/10 border border-white/20 text-emerald-200 px-3 py-2 rounded-xl text-xs font-bold backdrop-blur-sm">
+            <span id="autoSaveDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+            <span id="autoSaveText">الحفظ التلقائي مفعل</span>
+          </div>
+
+          <!-- PWA Install Button (Hidden automatically when already installed or standalone) -->
+          <button id="installPwaBtn" onclick="installPwaApp()" class="hidden items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl shadow-md transition text-xs sm:text-sm">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v12m0 0l-4-4m4 4l4-4M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1"/></svg>
+            <span>تثبيت التطبيق على الهاتف</span>
           </button>
 
-          <button onclick="window.print()" class="flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition text-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <button onclick="exportToExcelOpenXML()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 sm:px-4 py-2.5 rounded-xl shadow-md transition text-xs sm:text-sm">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>تصدير Excel (.xlsx)</span>
+          </button>
+
+          <button onclick="window.print()" class="standalone-compact-hide flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white font-bold px-3.5 sm:px-4 py-2.5 rounded-xl shadow-md transition text-xs sm:text-sm">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
             <span>طباعة / PDF</span>
           </button>
         </div>
@@ -252,7 +302,7 @@
       <div class="flex flex-wrap items-center gap-2 px-2">
         <label class="text-xs font-bold text-slate-600">الشهر والسنة:</label>
         <select id="monthSelect" onchange="handleMonthYearChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-bold text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800">
-          <option value="1">يناير</option>
+          <option value="1" selected>يناير</option>
           <option value="2">فبراير</option>
           <option value="3">مارس</option>
           <option value="4">أبريل</option>
@@ -263,9 +313,9 @@
           <option value="9">سبتمبر</option>
           <option value="10">أكتوبر</option>
           <option value="11">نوفمبر</option>
-          <option value="12" selected>ديسمبر</option>
+          <option value="12">ديسمبر</option>
         </select>
-        <input id="yearInput" type="number" value="2026" min="2024" max="2035" onchange="handleMonthYearChange()" class="w-20 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-bold text-center text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800" />
+        <input id="yearInput" type="number" value="2027" min="2024" max="2035" onchange="handleMonthYearChange()" class="w-20 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-bold text-center text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800" />
       </div>
     </div>
 
@@ -331,25 +381,98 @@
         </div>
 
         <!-- Quick Shortcuts & Submit Row -->
-        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="mt-4 pt-4 border-t border-slate-100 space-y-3">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-bold text-slate-500 ml-1">اختصارات سريعة:</span>
+            <span class="text-xs font-bold text-slate-600 ml-1">اختيارات العمل والاجتماعات:</span>
             <button type="button" onclick="applyQuickValue('الادارة')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">الادارة</button>
             <button type="button" onclick="applyQuickValue('بمدرسته')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">بمدرسته</button>
-            <button type="button" onclick="applyMeetingRow()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition flex items-center gap-1">
+            <button type="button" onclick="applyQuickValue('أعمال امتحانات')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold transition">أعمال امتحانات</button>
+            <button type="button" onclick="applyMergedRow('اجتماع الموجه الأول')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition flex items-center gap-1">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              <span>اجتماع الموجه الأول (دمج اليوم بالكامل)</span>
+              <span>اجتماع الموجه الأول (دمج اليوم)</span>
+            </button>
+            <button type="button" onclick="applyMergedRow('أعمال امتحانات')" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-bold transition">
+              <span>أعمال امتحانات (دمج اليوم)</span>
             </button>
           </div>
 
-          <div class="flex items-center gap-2 self-end sm:self-auto">
-            <button type="button" onclick="deleteCurrentCell()" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs sm:text-sm transition">
-              مسح الخلية
-            </button>
-            <button type="button" onclick="saveVisitFromForm()" class="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-              <span>حفظ في خط السير</span>
-            </button>
+          <!-- Christian Feasts, Fasts & Occasions Selector Box -->
+          <div class="p-3.5 rounded-2xl bg-gradient-to-l from-purple-50/90 via-indigo-50/70 to-amber-50/70 border border-purple-200/90 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-purple-700 text-white text-[11px] font-extrabold">الأعياد والمناسبات المسيحية</span>
+                <span class="text-xs font-bold text-purple-950">اختر عيداً أو مناسبة مسيحية (قبطية، غربية، سيدية كبرى/صغرى، أصوام وقديسين):</span>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-600">يمكن إدراجها لموجه واحد أو دمجها لليوم بالكامل</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+              <div class="lg:col-span-5">
+                <select id="christianOccasionCategory" onchange="populateChristianOccasionOptions()" class="w-full rounded-xl border border-purple-300 bg-white px-3 py-2 text-xs font-bold text-purple-950 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                  <option value="all">جميع الأعياد والمناسبات المسيحية</option>
+                  <option value="christmas_newyear">أعياد الميلاد ورأس السنة</option>
+                  <option value="major_feasts">الغطاس والأعياد السيدية الكبرى</option>
+                  <option value="minor_feasts">الأعياد السيدية الصغرى</option>
+                  <option value="saints_fasts">أعياد العذراء والقديسين والأصوام والمناسبات المرتبطة</option>
+                </select>
+              </div>
+
+              <div class="lg:col-span-7">
+                <select id="christianOccasionSelect" onchange="handleChristianOccasionSelectChange()" class="w-full rounded-xl border border-purple-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </select>
+              </div>
+            </div>
+
+            <!-- Custom Christian Occasion Input (Shown when "مناسبة مسيحية / إجازة دينية (نص حر مخصص)" is selected) -->
+            <div id="customChristianOccasionBox" class="hidden pt-1">
+              <input id="customChristianOccasionInput" type="text" placeholder="اكتب اسم المناسبة المسيحية أو الإجازة الدينية المخصصة..." class="w-full rounded-xl border border-purple-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="applySelectedChristianOccasion('cell')" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm transition">
+                  إدراج كبديل للمدرسة (الموجه المحدد)
+                </button>
+                <button type="button" onclick="applySelectedChristianOccasion('merged')" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
+                  تطبيق كصف مدمج لجميع الموجهين (اليوم المحدد)
+                </button>
+              </div>
+
+              <!-- Quick shortcuts for January Christian Feasts -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="applyOfficialHoliday('عيد الميلاد المجيد', '01-07')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-purple-100 text-purple-950 border border-purple-300 text-[11px] font-bold transition">
+                  عيد الميلاد المجيد (7 يناير)
+                </button>
+                <button type="button" onclick="applyOfficialHoliday('عيد الغطاس المجيد', '01-19')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-purple-100 text-purple-950 border border-purple-300 text-[11px] font-bold transition">
+                  عيد الغطاس المجيد (19 يناير)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-emerald-800 ml-1">الأعياد الرسمية (دمج اليوم بالكامل):</span>
+              <button type="button" onclick="applyOfficialHoliday('إجازة عيد الميلاد المجيد', '01-07')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold transition">
+                إجازة عيد الميلاد المجيد (7 يناير)
+              </button>
+              <button type="button" onclick="applyOfficialHoliday('إجازة عيد الشرطة وثورة 25 يناير', '01-25')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold transition">
+                إجازة عيد الشرطة وثورة 25 يناير (25 يناير)
+              </button>
+              <button type="button" onclick="applyMergedRow('إجازة رسمية')" class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-bold transition">
+                إجازة رسمية (اليوم المختار)
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+              <button type="button" onclick="deleteCurrentCell()" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs sm:text-sm transition">
+                مسح الخلية
+              </button>
+              <button type="button" onclick="saveVisitFromForm()" class="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>حفظ في خط السير</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -358,7 +481,7 @@
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 print-container">
 
         <!-- Table Toolbar (No Print) -->
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100 no-print">
           <div class="flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-navy-900 text-white">
               <span id="tableStageLabel">جدول موجهي الابتدائي</span>
@@ -372,24 +495,45 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
+            <!-- Supervisor Filter for Easy Mobile Review & Recording -->
+            <select id="supervisorFilterSelect" onchange="handleSupervisorFilterChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800">
+              <option value="ALL">عرض جميع الموجهين</option>
+            </select>
+
+            <!-- View Mode Toggle (Table vs Mobile Cards) -->
+            <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+              <button id="viewModeTableBtn" type="button" onclick="setScheduleViewMode('table')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white transition">
+                الجدول
+              </button>
+              <button id="viewModeCardsBtn" type="button" onclick="setScheduleViewMode('cards')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition">
+                بطاقات الموبايل
+              </button>
+            </div>
+
             <button onclick="addCustomDatePrompt()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center gap-1">
               <span>+ إضافة تاريخ يوم</span>
             </button>
-            <button onclick="confirmLoadDec2026Data()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition">
-              تحميل بيانات ديسمبر 2026 الكاملة
+            <button onclick="confirmApplyJan2027Holidays()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+              تطبيق أعياد يناير الرسمية تلقائياً
             </button>
             <button onclick="confirmClearCurrentSchedule()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
-              تفريغ الجدول الحالي
+              مسح جدول الشهر الحالي
             </button>
           </div>
         </div>
 
+        <!-- Supervisors Progress Strip -->
+        <div id="supervisorsCompletionStrip" class="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 no-print"></div>
+
         <!-- Official Sheet Preview Wrapper -->
-        <div class="overflow-x-auto rounded-xl border border-slate-300">
+        <div id="scheduleTableWrapper" class="overflow-x-auto rounded-xl border border-slate-300">
           <table id="scheduleTable" class="excel-table">
             <!-- Dynamically Rendered -->
           </table>
         </div>
+
+        <!-- Mobile-Friendly Daily Cards View -->
+        <div id="scheduleCardsContainer" class="hidden space-y-3"></div>
       </section>
     </div>
 
@@ -500,15 +644,21 @@
         <div class="flex flex-wrap gap-2 pt-2">
           <button type="button" onclick="setModalQuick('الادارة')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">الادارة</button>
           <button type="button" onclick="setModalQuick('بمدرسته')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">بمدرسته</button>
-          <button type="button" onclick="setModalMeetingRow()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-bold text-amber-900">اجتماع الموجه الأول (لكل الموجهين)</button>
+          <button type="button" onclick="setModalQuick('أعمال امتحانات')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-xs font-bold text-sky-900 border border-sky-200">أعمال امتحانات</button>
+          <button type="button" onclick="setModalMergedRow('اجتماع الموجه الأول')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-bold text-amber-900">اجتماع الموجه الأول (دمج)</button>
+          <button type="button" onclick="setModalMergedRow('إجازة عيد الميلاد المجيد')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-900 border border-emerald-300">إجازة عيد الميلاد المجيد (دمج)</button>
+          <button type="button" onclick="setModalMergedRow('إجازة عيد الشرطة وثورة 25 يناير')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-900 border border-emerald-300">عيد الشرطة وثورة 25 يناير (دمج)</button>
+          <button type="button" onclick="setModalMergedRow('إجازة رسمية')" class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-900 border border-teal-300">إجازة رسمية (دمج)</button>
         </div>
-      </div>
 
-      <div class="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-slate-100">
-        <button onclick="clearModalCell()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs">مسح الخلية</button>
-        <div class="flex gap-2">
-          <button onclick="closeCellModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">إلغاء</button>
-          <button onclick="saveModalCell()" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs shadow-sm">حفظ التعديل</button>
+        <!-- Christian Feasts & Occasions inside Cell Modal -->
+        <div class="p-3 rounded-xl bg-purple-50/80 border border-purple-200 space-y-2">
+          <label class="block text-xs font-extrabold text-purple-950">أعياد ومناسبات مسيحية (إدراج للخلية أو دمج اليوم):</label>
+          <select id="modalChristianSelect" class="w-full rounded-xl border border-purple-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"></select>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="applyModalChristian('cell')" class="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold">إدراج في الخلية</button>
+            <button type="button" onclick="applyModalChristian('merged')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">دمج اليوم بالكامل</button>
+          </div>
         </div>
       </div>
     </div>
@@ -532,10 +682,10 @@
 
 <script>
 // ============================================================================
-// 1. DEFAULT MASTER DATA & DECEMBER 2026 INITIAL DATASET
+// 1. DEFAULT MASTER DATA & JANUARY 2027 CLEAN INITIALIZATION
 // ============================================================================
 
-const STORAGE_KEY = 'qena_social_studies_itinerary_v1';
+const STORAGE_KEY = 'qena_supervisors_plan_jan2027_v2';
 
 const ARABIC_MONTHS = [
   '', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -546,159 +696,222 @@ const ARABIC_DAYS = [
   'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'
 ];
 
+function generateWorkdaysForMonth(year, month) {
+  const result = [];
+  const daysInMonth = new Date(year, month, 0).getDate();
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dt = new Date(year, month - 1, day);
+    const dow = dt.getDay(); // 0=Sunday ... 5=Friday, 6=Saturday
+    if (dow !== 5 && dow !== 6) {
+      const mm = String(month).padStart(2, '0');
+      const dd = String(day).padStart(2, '0');
+      result.push(`${year}-${mm}-${dd}`);
+    }
+  }
+  return result;
+}
+
 const DEFAULT_MASTER_DATA = {
   directorate: 'إدارة قنا التعليمية',
   department: 'توجيه الدراسات الاجتماعية',
   primarySupervisors: [
-    { id: 'p1', name: 'ا / طنطاوي حسين علي', role: 'موجه إبتدائي', code: '150' },
-    { id: 'p2', name: 'ا / محمد صابر جاد الكريم', role: 'موجه إبتدائي', code: '153' },
-    { id: 'p3', name: 'ا / هاله محمد عبد الرحيم', role: 'موجه إبتدائي', code: '147' },
-    { id: 'p4', name: 'ا/ ميرفت صلاح محمد', role: 'موجه إبتدائي', code: '145' },
-    { id: 'p5', name: 'ا/ تحيه عبد الله محمود', role: 'موجه إبتدائي', code: '146' },
-    { id: 'p6', name: 'ا/ عزة شحاته', role: 'موجه إبتدائي', code: '68' }
+    { id: 'p_1', name: 'ا / طنطاوي حسين علي', role: 'موجه إبتدائي', code: '150' },
+    { id: 'p_2', name: 'ا / محمد صابر جاد الكريم', role: 'موجه إبتدائي', code: '153' },
+    { id: 'p_3', name: 'ا / هاله محمد عبد الرحيم', role: 'موجه إبتدائي', code: '147' },
+    { id: 'p_4', name: 'ا/ ميرفت صلاح محمد', role: 'موجه إبتدائي', code: '145' },
+    { id: 'p_5', name: 'ا/ تحيه عبد الله محمود', role: 'موجه إبتدائي', code: '146' },
+    { id: 'p_6', name: 'ا/ عزة شحاته', role: 'موجه إبتدائي', code: '68' }
   ],
   prepSupervisors: [
-    { id: 's1', name: 'ا/ علــي محمــد علــي', role: 'الموجه الاول', code: '' },
-    { id: 's2', name: 'ا / حسين جابر عبد ربه', role: 'موجه اعدادي وثانوي', code: '' },
-    { id: 's3', name: 'ا / عماد الدين عبد الرحيم الضوي', role: 'موجه إعدادي', code: '' },
-    { id: 's4', name: 'ا/ حنــــا مينــا بشـــاي', role: 'موجه إعدادي', code: '' },
-    { id: 's5', name: 'ا/ محمــد فتحـــي عـــارف', role: 'موجه إعدادي', code: '' },
-    { id: 's6', name: 'ا / منال محمد سعد الدين', role: 'موجه إعدادي', code: '' },
-    { id: 's7', name: 'ا / منى صادق فهمي', role: 'موجه إعدادي', code: '' }
+    { id: 's_1', name: 'ا/ علــي محمــد علــي', role: 'الموجه الاول', code: '' },
+    { id: 's_2', name: 'ا / حسين جابر عبد ربه', role: 'موجه اعدادي وثانوي', code: '' },
+    { id: 's_3', name: 'ا / عماد الدين عبد الرحيم الضوي', role: 'موجه إعدادي', code: '' },
+    { id: 's_4', name: 'ا/ حنــــا مينــا بشـــاي', role: 'موجه إعدادي', code: '' },
+    { id: 's_5', name: 'ا/ محمــد فتحـــي عـــارف', role: 'موجه إعدادي', code: '' },
+    { id: 's_6', name: 'ا / منال محمد سعد الدين', role: 'موجه إعدادي', code: '' },
+    { id: 's_7', name: 'ا / منى صادق فهمي', role: 'موجه إعدادي', code: '' }
   ],
   primarySchools: [
-    'الشهيد محمود جمال', 'المحروسه الرسمية للغات', 'سيدي عمر ت /س', 'المعني ت/س', 'المعني المشتركة',
-    'المعني الجديده', 'نجع العرب بالطويرات', 'نجع عزالي', 'الاداره', 'الدير الغربى الحديثة',
-    'الكاثوليك الخاصه بالطويرات', 'نجوع المحروسه بالحميرات', 'عزبه بدر بالمحروسة', 'نجع الدوم الجديده',
-    'نجع الدوم المشتركة', 'السلام ت /س بالمحروسة', 'الوحده الجديده بالمحروسة', 'الدير الشرقى المشتركة',
-    'الشهيد خالد رجب', 'الدير الشرقى بالجبل', 'الدير الغربى ت /س', 'اللواء محمد عبد الفتاح',
-    'السواحلية المشتركة', 'الحجيرات المشتركة', 'ابنود تعليم اساسي', 'النهضة تعليم أساسي بكرم عمران',
-    'الاشراف القبلية الجديدة', 'خالد بن الوليد بكرم عمران', 'الاشراف الغربية', 'القائد المؤمن بالعسيلية',
-    'كلاحين ابنود الجديدة', 'شهداء الجزيرية', 'نجع عرابى بالجبلاو', 'الشهيد ابوالفضل بالجبلاو',
-    'العاشر من رمضان بالإشراف الشرقية', 'نجع العبودي بالإشراف الشرقيه', 'العسيلية الابتدائية الجديدة',
-    'الاخصاص الجديدة', 'الاشراف القبلية الرسميه', 'الوحدة المجمعة بابنود', 'ابنود الجديدة',
-    'عمر بن الخطاب بالكلاحين', 'دار السلام بكرم عمران', 'كرم عمران الجديدة', 'عمر بن عبدالعزيز',
-    'الراهبات', 'قنا الرسمية للغات', 'السيد عبد الرحيم', 'كامل مشابط', 'الجبلاو ت /س',
-    'عزبة يوسف ت /س', 'عزبة حامد ت /س', 'حمدى ابو قريع', 'عمر بن الخطاب بالجبلاو', 'الصالحيه ت /س',
-    'الجيل الصاعد', 'الجزيرية', 'النوابعة', 'فاطمة الزهراء', 'المحروسة المشتركة', 'الشعراوي',
-    'الفيصل', 'أجيال المستقبل', 'باحثة البادية ت /س', 'حسان بن ثابت', 'طارق بن زياد', 'الصفوه الخاصه',
-    'حاجر قنا ت س', 'الوحده بالقناويه', 'اولاد سرور', 'الشويخات', 'الشهيد احمد عبد الفتاح',
-    'ابو الحسن', 'الشيخ عيسى', 'المخادمه م', 'المخادمه ج', 'الأمل بنين', 'قنا الجديده',
-    'النحال م', 'النحال ج', 'تحيا مصر ١', 'الالمانيه الخاصه', 'نجع السيد', 'الشهيد مصطفي عباس',
-    'أبوبكر الصديق', 'قنا المشتركه', 'السادات', 'دندرة م', 'النهضه', 'الراشدين', 'المعبد',
-    'البياضية م', 'البياضية ت/س', 'الشبان', 'نجع منصور', 'الثورة', 'النجاريين', 'جزيرة الطويرات',
-    'السلام ت/س', 'الحميدات م', 'بكر الصديق ت /س', 'فصول الجبيل ع', 'نجع الجبيل', 'الدندراوى',
-    'مدينة العمال', 'ناصر', 'الراشدين ب سلمان الفارسي', 'الامل بنات', 'الطوابية م', 'المستقبل',
-    'الشهيد محمد اسماعيل خلف', 'القناوي الابتدائيه', 'العديسية', 'محمد ابراهيم 1', 'محمد ابراهيم 2',
-    'الاشراف البحريه', 'الفقرة', 'النوافلة', 'الاشراف الشرقيه', 'العبودى', 'اولاد عمرو م',
-    'اولاد عمرو ج ا', 'الغوصة م', 'الغوصة المجتمعية ا', 'الغوصة ج', 'الدير الغربى', 'المالكي'
+    'أبوبكر الصديق', 'أجيال المستقبل', 'ابنود الجديدة', 'ابنود تعليم اساسي', 'ابو الحسن', 'الأمل بنين',
+    'الاخصاص الجديدة', 'الاشراف البحريه', 'الاشراف الشرقيه', 'الاشراف الغربية', 'الاشراف القبلية الجديدة',
+    'الاشراف القبلية الرسميه', 'الالمانيه الخاصه', 'الامل بنات', 'البياضية ت/س', 'البياضية م', 'الثورة',
+    'الجبلاو ت /س', 'الجزيرية', 'الجيل الصاعد', 'الحجيرات المشتركة', 'الحميدات م', 'الدندراوى',
+    'الدير الشرقى المشتركة', 'الدير الشرقى بالجبل', 'الدير الغربى', 'الدير الغربى الحديثة', 'الدير الغربى ت /س',
+    'الراشدين', 'الراشدين ب سلمان الفارسي', 'الراهبات', 'السادات', 'السلام ت /س بالمحروسة', 'السلام ت/س',
+    'السواحلية المشتركة', 'السيد عبد الرحيم', 'الشبان', 'الشعراوي', 'الشهيد ابوالفضل بالجبلاو',
+    'الشهيد احمد عبد الفتاح', 'الشهيد خالد رجب', 'الشهيد محمد اسماعيل خلف', 'الشهيد محمود جمال',
+    'الشهيد محمود سالم', 'الشهيد مصطفي عباس', 'الشويخات', 'الشيخ عيسى', 'الصالحيه ت /س', 'الصفوه الخاصه',
+    'الطوابية م', 'العاشر من رمضان بالإشراف الشرقية', 'العبودى', 'العديسية', 'العسيلية الابتدائية الجديدة',
+    'الغوصة المجتمعية ا', 'الغوصة ج', 'الغوصة م', 'الفقرة', 'الفيصل', 'القائد المؤمن بالعسيلية',
+    'القناوي الابتدائيه', 'الكاثوليك الخاصه بالطويرات', 'اللواء محمد عبد الفتاح', 'المالكي', 'المحروسة',
+    'المحروسة المشتركة', 'المحروسه الرسمية للغات', 'المخادمه ج', 'المخادمه م', 'المستقبل', 'المعبد',
+    'المعني الجديده', 'المعني المشتركة', 'المعني ت/س', 'النجاريين', 'النحال ج', 'النحال م',
+    'النهضة تعليم أساسي بكرم عمران', 'النهضه', 'النوابعة', 'النوافلة', 'الوحدة المجمعة بابنود',
+    'الوحده الجديده بالمحروسة', 'الوحده بالقناويه', 'اولاد سرور', 'اولاد عمرو ج ا', 'اولاد عمرو م',
+    'باحثة البادية ت /س', 'بكر الصديق ت /س', 'تحيا مصر ١', 'جزيرة الطويرات', 'حاجر قنا ت س', 'حسان بن ثابت',
+    'حمدى ابو قريع', 'خالد بن الوليد بكرم عمران', 'دار السلام بكرم عمران', 'دندرة م', 'سيدي عمر ت /س',
+    'شهداء الجزيرية', 'طارق بن زياد', 'عزبة حامد ت /س', 'عزبة يوسف ت /س', 'عزبه بدر بالمحروسة',
+    'عمر بن الخطاب بالجبلاو', 'عمر بن الخطاب بالكلاحين', 'عمر بن عبدالعزيز', 'فاطمة الزهراء', 'فصول الجبيل ع',
+    'قنا الجديده', 'قنا الرسمية للغات', 'قنا المشتركه', 'كامل مشابط', 'كرم عمران الجديدة',
+    'كلاحين ابنود الجديدة', 'محمد ابراهيم 1', 'محمد ابراهيم 2', 'مدينة العمال', 'ناصر', 'نجع الجبيل',
+    'نجع الدوم الجديده', 'نجع الدوم المشتركة', 'نجع السيد', 'نجع العبودي بالإشراف الشرقيه',
+    'نجع العرب بالطويرات', 'نجع عرابى بالجبلاو', 'نجع عزالي', 'نجع منصور', 'نجوع المحروسه بالحميرات'
   ],
   prepSchools: [
-    'الدير الغربي ع', 'الشهيد محمود جمال ت س', 'نجع العرب ع', 'المرزوقي ث', 'الاداره',
-    'التجريبيه بالمنيره', 'وحده المحروسه ب ج', 'جزيرة الطويرات ع', 'عائشه المرزوقي ت س',
-    'فاطمه الدويري ع', 'المحروسه ع', 'الطويرات ع', 'ابوبكر الصديق ث', 'الدير الغربي ت س',
-    'ام المؤمنين ع بنات', 'المحروسه ث', 'الشهيد خالد رجب ت س', 'المهنيه بنات', 'الامل بنات',
-    'تجارة اولاد عمرو', 'النور ث', 'الطوابية ث', 'جزيرة الطوابية ع', 'جزيرة الطوابية ا',
-    'الشهيد عبدالرحمن محمد سليم ا', 'الشيخ حسن ث بالترامسه', 'السيده زينب ث', 'الغوصه ع',
-    'النوافله ع', 'الحسين ا', 'الفقره ع', 'الحسين ع', 'المخادمة ث', 'السلام ث', 'اولاد عمرو ع',
-    'فاطمه الزهراء ث', 'القناوية ث', 'اولاد سمك ع', 'الثانوية بنات', 'الشهيد محمود عبدالراضى ا',
-    'التجارة بنات', 'تجارة الترامسة', 'التحرير بنين', 'صنايع الطويرات بنات', 'فصول نجع منصور بنات',
-    'الفنية بنات', 'الزخرفية بنين', 'تجارة الرياح م', 'المكانيكية', 'المهنية بنات', 'المهنية بنين',
-    'حامد سليمان', 'النور', 'البياضية ت س', 'المهتية بنين', 'محمود بكري ع بالمعنى',
-    'عزبه جبريل ع', 'عمر بن عبدالعزيز الخاصه', 'الشهيد محمد سيد همام ع', 'السلام ت /س',
-    'كرم عمران ع', 'عزبه حامد ت /س', 'زراعه الصالحيه', 'الاشراف الشرقيه ع', 'عمر بن الخطاب ع',
-    'الشهيد مصطفى عباس ت س', 'الشهيد محمد جمال نصاري', 'الجبلاو الثانويه م', 'المخادمة ع بنات',
-    'الاعداديه بنات بقنا', 'الصالحيه تعليم اساسي', 'العديسية تعليم اساسي', 'الشهيد عبد الله بخيت ت س',
-    'أبو بكر الصديق بالجبلاو', 'جنوب قنا الاعداديه بنات', 'أم القرى الثانويه', 'العسيلية ع',
-    'المخادمة ع بنين', 'دندرة الثانويه', 'المحروسه الثانويه م', 'الشهيد محمود سالم ت س',
-    'الجمهورية الثانويه الجديده', 'أبو بكر الصديق بدندرة ت س', 'عزبة يوسف', 'دندرة',
-    'القناوية الاعدادية المشتركة', 'اسماعيل معتوق', 'سيدي عبدالرحيم بنين', 'القناوية تعليم اساسي',
-    'ابنود بنين', 'سيدي عبدالرحيم بنات', 'الامل بنين', 'الترامسة الاعدادية المشتركة', 'الشيخ حسين',
-    'الاشراف الغربية', 'سلمان الفارسي', 'اولاد سرور', 'الطوابية', 'ابنود بنات', 'النهضة بكرم عمران',
-    'ابنود تعليم اساسي', 'الجبيل', 'الشويخات', 'شهداء الجزيرية', 'نجع عزالي ت.س',
-    'جيرمن سكول ث', 'قنا الجديدة ث', 'الدير الشرقي ع بالجبل', 'المحروسة ع م', 'باحثة البادية ت.س',
-    'ام القرى ع بالمنيرة', 'عبدالله القرشي ع', 'جاسم ث', 'ابنود ث', 'التجريبية الرسمية للغات',
-    'عبد الوهاب داوود ت س', 'عمر بن الخطاب بالمنيرة', 'الحجيرات الجديدة ع', 'الحجيرات العروبة ب',
-    'الاشراف ث'
+    'أبو بكر الصديق بالجبلاو', 'أبو بكر الصديق بدندرة ت س', 'أم القرى الثانويه', 'ابنود بنات', 'ابنود بنين',
+    'ابنود تعليم اساسي', 'ابنود ث', 'ابوبكر الصديق ث', 'اسماعيل معتوق', 'الاشراف الشرقيه ع', 'الاشراف الغربية',
+    'الاشراف ث', 'الاعداديه بنات بقنا', 'الامل بنات', 'الامل بنين', 'البياضية ت س', 'التجارة بنات',
+    'التجريبية الرسمية للغات', 'التجريبيه بالمنيره', 'التحرير بنين', 'الترامسة الاعدادية المشتركة',
+    'الثانوية بنات', 'الجبلاو الثانويه م', 'الجبلاو ت س', 'الجبيل', 'الجمهورية الثانويه الجديده',
+    'الحجيرات الجديدة ع', 'الحجيرات العروبة ب', 'الحسين ا', 'الحسين ع', 'الدير الشرقي ع بالجبل',
+    'الدير الغربي ت س', 'الدير الغربي ع', 'الزخرفية بنين', 'السلام ت /س', 'السلام ث', 'السيده زينب ث',
+    'الشهيد خالد رجب ت س', 'الشهيد عبد الله بخيت ت س', 'الشهيد عبدالرحمن محمد سليم ا',
+    'الشهيد محمد جمال نصاري', 'الشهيد محمد سيد همام ع', 'الشهيد محمود جمال ت س', 'الشهيد محمود سالم ت س',
+    'الشهيد محمود عبدالراضى ا', 'الشهيد مصطفى عباس ت س', 'الشويخات', 'الشيخ حسن ث بالترامسه', 'الشيخ حسين',
+    'الصالحيه تعليم اساسي', 'الطوابية', 'الطوابية ث', 'الطويرات ع', 'العديسية تعليم اساسي', 'العسيلية ع',
+    'الغوصه ع', 'الفقره ع', 'الفنية بنات', 'القناوية الاعدادية المشتركة', 'القناوية تعليم اساسي',
+    'القناوية ث', 'المحروسة ع م', 'المحروسه الثانويه م', 'المحروسه ث', 'المحروسه ع', 'المخادمة ث',
+    'المخادمة ع بنات', 'المخادمة ع بنين', 'المرزوقي ث', 'المكانيكية', 'المهتية بنين', 'المهنية بنات',
+    'المهنية بنين', 'المهنيه بنات', 'النهضة بكرم عمران', 'النوافله ع', 'النور', 'النور ث',
+    'ام القرى ع بالمنيرة', 'ام المؤمنين ع بنات', 'اولاد سرور', 'اولاد سمك ع', 'اولاد عمرو ع',
+    'باحثة البادية ت.س', 'تجارة الترامسة', 'تجارة الرياح م', 'تجارة اولاد عمرو', 'جاسم ث',
+    'جزيرة الطوابية ا', 'جزيرة الطوابية ع', 'جزيرة الطويرات ع', 'جنوب قنا الاعداديه بنات', 'جيرمن سكول ث',
+    'حامد سليمان', 'دندرة', 'دندرة الثانويه', 'زراعه الصالحيه', 'سلمان الفارسي', 'سيدي عبدالرحيم بنات',
+    'سيدي عبدالرحيم بنين', 'شهداء الجزيرية', 'صنايع الطويرات بنات', 'عائشه المرزوقي ت س',
+    'عبد الوهاب داوود ت س', 'عبدالله القرشي ع', 'عزبة يوسف', 'عزبه جبريل ع', 'عزبه حامد ت /س',
+    'عمر بن الخطاب بالمنيرة', 'عمر بن الخطاب ع', 'عمر بن عبدالعزيز الخاصه', 'فاطمه الدويري ع',
+    'فاطمه الزهراء ث', 'فصول نجع منصور بنات', 'قنا الجديدة ث', 'كرم عمران ع', 'محمود بكري ع بالمعنى',
+    'نجع العرب ع', 'نجع عزالي ت.س', 'وحده المحروسه ب ج'
   ]
 };
 
-// Complete December 2026 schedule from the uploaded Excel workbook
-const DEC_2026_SEED = {
-  month: 12,
-  year: 2026,
-  dates: [
-    '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-06', '2026-12-07',
-    '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-13', '2026-12-14',
-    '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-20', '2026-12-21',
-    '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-27', '2026-12-28',
-    '2026-12-29', '2026-12-30', '2026-12-31'
-  ],
-  primary: {
-    '2026-12-01': { p1: 'الشهيد محمود جمال', p2: 'السواحلية المشتركة', p3: 'عمر بن عبدالعزيز', p4: 'الصفوه الخاصه', p5: 'دندرة م', p6: 'الطوابية م' },
-    '2026-12-02': { p1: 'المحروسه الرسمية للغات', p2: 'الحجيرات المشتركة', p3: 'الراهبات', p4: 'حاجر قنا ت س', p5: 'النهضه', p6: 'المستقبل' },
-    '2026-12-03': { _meeting: 'اجتماع الموجه الأول' },
-    '2026-12-06': { p1: 'سيدي عمر ت /س', p2: 'ابنود تعليم اساسي', p3: 'قنا الرسمية للغات', p4: 'الوحده بالقناويه', p5: 'الراشدين', p6: 'الشهيد محمد اسماعيل خلف' },
-    '2026-12-07': { p1: 'المعني ت/س', p2: 'النهضة تعليم أساسي بكرم عمران', p3: 'السيد عبد الرحيم', p4: 'اولاد سرور', p5: 'المعبد', p6: 'القناوي الابتدائيه' },
-    '2026-12-08': { p1: 'المعني المشتركة', p2: 'الاشراف القبلية الجديدة', p3: 'كامل مشابط', p4: 'الشويخات', p5: 'البياضية م', p6: 'العديسية' },
-    '2026-12-09': { p1: 'المعني الجديده', p2: 'خالد بن الوليد بكرم عمران', p3: 'الجبلاو ت /س', p4: 'الشهيد احمد عبد الفتاح', p5: 'البياضية ت/س', p6: 'محمد ابراهيم 1' },
-    '2026-12-10': { p1: 'نجع العرب بالطويرات', p2: 'الاشراف الغربية', p3: 'عزبة يوسف ت /س', p4: 'ابو الحسن', p5: 'الشبان', p6: 'محمد ابراهيم 2' },
-    '2026-12-13': { p1: 'نجع عزالي', p2: 'القائد المؤمن بالعسيلية', p3: 'عزبة حامد ت /س', p4: 'الشيخ عيسى', p5: 'نجع منصور', p6: 'الاشراف البحريه' },
-    '2026-12-14': { p1: 'الاداره', p2: 'كلاحين ابنود الجديدة', p3: 'حمدى ابو قريع', p4: 'المخادمه م', p5: 'الثورة', p6: 'الفقرة' },
-    '2026-12-15': { p1: 'الدير الغربى الحديثة', p2: 'شهداء الجزيرية', p3: 'عمر بن الخطاب بالجبلاو', p4: 'المخادمه ج', p5: 'النجاريين', p6: 'النوافلة' },
-    '2026-12-16': { p1: 'الكاثوليك الخاصه بالطويرات', p2: 'نجع عرابى بالجبلاو', p3: 'الصالحيه ت /س', p4: 'الأمل بنين', p5: 'جزيرة الطويرات', p6: 'الاشراف الشرقيه' },
-    '2026-12-17': { p1: 'نجوع المحروسه بالحميرات', p2: 'الشهيد ابوالفضل بالجبلاو', p3: 'الجيل الصاعد', p4: 'قنا الجديده', p5: 'السلام ت/س', p6: 'العبودى' },
-    '2026-12-20': { p1: 'عزبه بدر بالمحروسة', p2: 'العاشر من رمضان بالإشراف الشرقية', p3: 'الجزيرية', p4: 'النحال م', p5: 'الحميدات م', p6: 'اولاد عمرو م' },
-    '2026-12-21': { p1: 'نجع الدوم الجديده', p2: 'نجع العبودي بالإشراف الشرقيه', p3: 'النوابعة', p4: 'النحال ج', p5: 'بكر الصديق ت /س', p6: 'اولاد عمرو ج ا' },
-    '2026-12-22': { p1: 'نجع الدوم المشتركة', p2: 'العسيلية الابتدائية الجديدة', p3: 'فاطمة الزهراء', p4: 'تحيا مصر ١', p5: 'فصول الجبيل ع', p6: 'الغوصة م' },
-    '2026-12-23': { p1: 'السلام ت /س بالمحروسة', p2: 'الاخصاص الجديدة', p3: 'المحروسة المشتركة', p4: 'الالمانيه الخاصه', p5: 'نجع الجبيل', p6: 'الغوصة المجتمعية ا' },
-    '2026-12-24': { p1: 'الوحده الجديده بالمحروسة', p2: 'الاشراف القبلية الرسميه', p3: 'الشعراوي', p4: 'نجع السيد', p5: 'الدندراوى', p6: 'الغوصة ج' },
-    '2026-12-27': { p1: 'الدير الشرقى المشتركة', p2: 'الوحدة المجمعة بابنود', p3: 'الفيصل', p4: 'الشهيد مصطفي عباس', p5: 'مدينة العمال', p6: 'الصالحيه ت / س' },
-    '2026-12-28': { p1: 'الشهيد خالد رجب', p2: 'ابنود الجديدة', p3: 'أجيال المستقبل', p4: 'الاداره', p5: 'الادارة', p6: 'الشهيد محمود سالم' },
-    '2026-12-29': { p1: 'الدير الشرقى بالجبل', p2: 'عمر بن الخطاب بالكلاحين', p3: 'باحثة البادية ت /س', p4: 'أبوبكر الصديق', p5: 'ناصر', p6: 'المحروسة' },
-    '2026-12-30': { p1: 'الدير الغربى ت /س', p2: 'دار السلام بكرم عمران', p3: 'حسان بن ثابت', p4: 'قنا المشتركه', p5: 'الراشدين ب سلمان الفارسي', p6: 'الدير الغربى' },
-    '2026-12-31': { p1: 'اللواء محمد عبد الفتاح', p2: 'كرم عمران الجديدة', p3: 'طارق بن زياد', p4: 'السادات', p5: 'الامل بنات', p6: 'المالكي' }
-  },
-  prep: {
-    '2026-12-01': { s1: 'الدير الغربي ع', s2: 'تجارة اولاد عمرو', s3: 'التجارة بنات', s4: 'بمدرسته', s5: 'الاشراف الشرقيه ع', s6: 'عزبة يوسف', s7: 'الدير الغربي ع' },
-    '2026-12-02': { s1: 'الشهيد محمود جمال ت س', s2: 'النور ث', s3: 'تجارة الترامسة', s4: 'محمود بكري ع بالمعنى', s5: 'عمر بن الخطاب ع', s6: 'دندرة', s7: 'نجع عزالي ت.س' },
-    '2026-12-03': { _meeting: 'اجتماع الموجه الاول' },
-    '2026-12-06': { s1: 'نجع العرب ع', s2: 'الطوابية ث', s3: 'التحرير بنين', s4: 'بمدرسته', s5: 'الشهيد مصطفى عباس ت س', s6: 'القناوية الاعدادية المشتركة', s7: 'جيرمن سكول ث' },
-    '2026-12-07': { s1: 'المرزوقي ث', s2: 'جزيرة الطوابية ع', s3: 'صنايع الطويرات بنات', s4: '', s5: 'الشهيد محمد جمال نصاري', s6: 'اسماعيل معتوق', s7: 'قنا الجديدة ث' },
-    '2026-12-08': { s1: 'الاداره', s2: 'جزيرة الطوابية ا', s3: 'فصول نجع منصور بنات', s4: '', s5: 'الجبلاو الثانويه م', s6: 'سيدي عبدالرحيم بنين', s7: 'الدير الشرقي ع بالجبل' },
-    '2026-12-09': { s1: 'التجريبيه بالمنيره', s2: 'الشهيد عبدالرحمن محمد سليم ا', s3: 'الفنية بنات', s4: 'عزبه جبريل ع', s5: 'المخادمة ع بنات', s6: 'الادارة', s7: 'المحروسة ع م' },
-    '2026-12-10': { s1: 'وحده المحروسه ب ج', s2: 'الشيخ حسن ث بالترامسه', s3: 'الزخرفية بنين', s4: 'عمر بن عبدالعزيز الخاصه', s5: 'الاعداديه بنات بقنا', s6: 'القناوية تعليم اساسي', s7: 'باحثة البادية ت.س' },
-    '2026-12-13': { s1: 'جزيرة الطويرات ع', s2: 'السيده زينب ث', s3: 'تجارة الرياح م', s4: 'بمدرسته', s5: 'الصالحيه تعليم اساسي', s6: 'ابنود بنين', s7: 'ام القرى ع بالمنيرة' },
-    '2026-12-14': { s1: 'عائشه المرزوقي ت س', s2: 'الغوصه ع', s3: 'المكانيكية', s4: '', s5: 'العديسية تعليم اساسي', s6: 'سيدي عبدالرحيم بنات', s7: 'عبدالله القرشي ع' },
-    '2026-12-15': { s1: 'الاداره', s2: 'النوافله ع', s3: 'الجبلاو ت س', s4: '', s5: 'الشهيد عبد الله بخيت ت س', s6: 'الامل بنين', s7: 'جاسم ث' },
-    '2026-12-16': { s1: 'فاطمه الدويري ع', s2: 'الحسين ا', s3: 'المهنية بنات', s4: 'الشهيد محمد سيد همام ع', s5: 'أبو بكر الصديق بالجبلاو', s6: 'الترامسة الاعدادية المشتركة', s7: 'ابنود ث' },
-    '2026-12-17': { s1: 'المحروسه ع', s2: 'الفقره ع', s3: 'المهنية بنين', s4: 'السلام ت /س', s5: 'عمر بن الخطاب ع', s6: 'الشيخ حسين', s7: 'الدير الغربي ت س' },
-    '2026-12-20': { s1: 'الطويرات ع', s2: 'الحسين ع', s3: 'حامد سليمان', s4: 'بمدرسته', s5: 'جنوب قنا الاعداديه بنات', s6: 'الاشراف الغربية', s7: 'الشهيد محمود جمال ت س' },
-    '2026-12-21': { s1: 'ابوبكر الصديق ث', s2: 'ابوبكر الصديق ث', s3: 'النور', s4: '', s5: 'أم القرى الثانويه', s6: 'سلمان الفارسي', s7: 'التجريبية الرسمية للغات' },
-    '2026-12-22': { s1: 'الاداره', s2: 'المخادمة ث', s3: 'التجارة بنات', s4: '', s5: 'العسيلية ع', s6: 'اولاد سرور', s7: 'الشهيد خالد رجب ت س' },
-    '2026-12-23': { s1: 'الدير الغربي ت س', s2: 'السلام ث', s3: 'التحرير بنين', s4: 'كرم عمران ع', s5: 'المخادمة ع بنين', s6: 'الطوابية', s7: 'الادارة' },
-    '2026-12-24': { s1: 'ام المؤمنين ع بنات', s2: 'اولاد عمرو ع', s3: 'البياضية ت س', s4: 'عزبه حامد ت /س', s5: 'دندرة الثانويه', s6: 'ابنود بنات', s7: 'عبد الوهاب داوود ت س' },
-    '2026-12-27': { s1: 'المحروسه ث', s2: 'فاطمه الزهراء ث', s3: 'تجارة الرياح م', s4: 'بمدرسته', s5: 'المحروسه الثانويه م', s6: 'النهضة بكرم عمران', s7: 'عمر بن الخطاب بالمنيرة' },
-    '2026-12-28': { s1: 'الشهيد خالد رجب ت س', s2: 'القناوية ث', s3: 'الفنية بنات', s4: '', s5: 'الشهيد محمود سالم ت س', s6: 'ابنود تعليم اساسي', s7: 'الحجيرات الجديدة ع' },
-    '2026-12-29': { s1: 'الاداره', s2: 'اولاد سمك ع', s3: 'الزخرفية بنين', s4: '', s5: 'الجمهورية الثانويه الجديده', s6: 'الجبيل', s7: 'الحجيرات العروبة ب' },
-    '2026-12-30': { s1: 'المهنيه بنات', s2: 'الثانوية بنات', s3: 'المهنية بنات', s4: 'زراعه الصالحيه', s5: 'الإدارة', s6: 'الشويخات', s7: 'الاشراف ث' },
-    '2026-12-31': { s1: 'الامل بنات', s2: 'الشهيد محمود عبدالراضى ا', s3: 'المهتية بنين', s4: 'الامل بنات', s5: 'أبو بكر الصديق بدندرة ت س', s6: 'شهداء الجزيرية', s7: 'ام المؤمنين ع بنات' }
+// Comprehensive library of Christian feasts, fasts, and occasions
+const CHRISTIAN_OCCASIONS = [
+  // 1. أعياد الميلاد ورأس السنة
+  { category: 'christmas_newyear', label: 'عيد الميلاد المجيد (القبطي - 7 يناير)', value: 'عيد الميلاد المجيد' },
+  { category: 'christmas_newyear', label: 'عيد الميلاد المجيد (الغربي - 25 ديسمبر)', value: 'عيد الميلاد المجيد (الغربي)' },
+  { category: 'christmas_newyear', label: 'عيد الختان ورأس السنة الميلادية (1 يناير)', value: 'عيد الختان ورأس السنة الميلادية' },
+  { category: 'christmas_newyear', label: 'عيد النيروز (رأس السنة القبطية)', value: 'عيد النيروز (رأس السنة القبطية)' },
+  { category: 'christmas_newyear', label: 'برمون عيد الميلاد المجيد', value: 'برمون عيد الميلاد المجيد' },
+
+  // 2. الغطاس والأعياد السيدية الكبرى
+  { category: 'major_feasts', label: 'عيد الغطاس المجيد (الأبيفانيا - 19 يناير)', value: 'عيد الغطاس المجيد' },
+  { category: 'major_feasts', label: 'برمون عيد الغطاس المجيد', value: 'برمون عيد الغطاس المجيد' },
+  { category: 'major_feasts', label: 'أحد الشعانين (أحد السعف)', value: 'أحد الشعانين' },
+  { category: 'major_feasts', label: 'عيد القيامة المجيد', value: 'عيد القيامة المجيد' },
+  { category: 'major_feasts', label: 'عيد الصعود المجيد', value: 'عيد الصعود المجيد' },
+  { category: 'major_feasts', label: 'عيد العنصرة (حلول الروح القدس)', value: 'عيد العنصرة' },
+
+  // 3. الأعياد السيدية الصغرى
+  { category: 'minor_feasts', label: 'عيد البشارة المجيد', value: 'عيد البشارة المجيد' },
+  { category: 'minor_feasts', label: 'عيد التجلي على جبل طابور', value: 'عيد التجلي' },
+  { category: 'minor_feasts', label: 'دخول السيد المسيح الهيكل', value: 'دخول السيد المسيح الهيكل' },
+  { category: 'minor_feasts', label: 'عرس قانا الجليل', value: 'عرس قانا الجليل' },
+  { category: 'minor_feasts', label: 'خميس العهد', value: 'خميس العهد' },
+  { category: 'minor_feasts', label: 'أحد توما (الأحد الجديد)', value: 'أحد توما' },
+  { category: 'minor_feasts', label: 'دخول العائلة المقدسة أرض مصر', value: 'دخول العائلة المقدسة أرض مصر' },
+
+  // 4. أعياد العذراء والقديسين والأصوام والمناسبات المرتبطة
+  { category: 'saints_fasts', label: 'عيد السيدة العذراء مريم', value: 'عيد السيدة العذراء مريم' },
+  { category: 'saints_fasts', label: 'إصعاد جسد السيدة العذراء', value: 'إصعاد جسد السيدة العذراء' },
+  { category: 'saints_fasts', label: 'صوم السيدة العذراء مريم', value: 'صوم السيدة العذراء مريم' },
+  { category: 'saints_fasts', label: 'الصوم الكبير / أسبوع الآلام', value: 'أسبوع الآلام' },
+  { category: 'saints_fasts', label: 'الجمعة العظيمة (الجمعة الحزينة)', value: 'الجمعة العظيمة' },
+  { category: 'saints_fasts', label: 'صوم الميلاد المجيد', value: 'صوم الميلاد المجيد' },
+  { category: 'saints_fasts', label: 'صوم الرسل', value: 'صوم الرسل' },
+  { category: 'saints_fasts', label: 'عيد القديسين بطرس وبولس', value: 'عيد القديسين بطرس وبولس' },
+  { category: 'saints_fasts', label: 'عيد الشهيد مار جرجس', value: 'عيد الشهيد مار جرجس' },
+  { category: 'saints_fasts', label: 'عيد الأنبا أنطونيوس / الأنبا بولا', value: 'عيد القديس الأنبا أنطونيوس' },
+  { category: 'saints_fasts', label: 'مناسبة مسيحية / إجازة دينية (نص حر مخصص)', value: '__CUSTOM__' }
+];
+
+function populateChristianOccasionOptions() {
+  const cat = document.getElementById('christianOccasionCategory').value;
+  const select = document.getElementById('christianOccasionSelect');
+  const filtered = cat === 'all'
+    ? CHRISTIAN_OCCASIONS
+    : CHRISTIAN_OCCASIONS.filter(item => item.category === cat);
+
+  // Always include custom option at the end when filtering
+  const hasCustom = filtered.some(i => i.value === '__CUSTOM__');
+  const finalList = hasCustom ? filtered : [...filtered, CHRISTIAN_OCCASIONS[CHRISTIAN_OCCASIONS.length - 1]];
+
+  select.innerHTML = finalList.map(item =>
+    `<option value="${xmlEscape(item.value)}">${xmlEscape(item.label)}</option>`
+  ).join('');
+
+  handleChristianOccasionSelectChange();
+}
+
+function handleChristianOccasionSelectChange() {
+  const val = document.getElementById('christianOccasionSelect').value;
+  const customBox = document.getElementById('customChristianOccasionBox');
+  if (val === '__CUSTOM__') {
+    customBox.classList.remove('hidden');
+    document.getElementById('customChristianOccasionInput').focus();
+  } else {
+    customBox.classList.add('hidden');
   }
-};
+}
+
+function getResolvedChristianOccasionValue() {
+  const val = document.getElementById('christianOccasionSelect').value;
+  if (val === '__CUSTOM__') {
+    return normalizeSchoolName(document.getElementById('customChristianOccasionInput').value);
+  }
+  return val;
+}
+
+function applySelectedChristianOccasion(mode) {
+  const occasionText = getResolvedChristianOccasionValue();
+  if (!occasionText) {
+    showToast('يرجى اختيار مناسبة مسيحية أو كتابة نص مخصص أولاً', 'warning');
+    return;
+  }
+
+  if (mode === 'merged') {
+    applyMergedRow(occasionText);
+  } else {
+    document.getElementById('formSchoolInput').value = occasionText;
+    document.getElementById('schoolDropdown').classList.add('hidden');
+    saveVisitFromForm();
+  }
+}
+
+function populateModalChristianOptions() {
+  const modalSel = document.getElementById('modalChristianSelect');
+  if (!modalSel) return;
+  modalSel.innerHTML = CHRISTIAN_OCCASIONS
+    .filter(item => item.value !== '__CUSTOM__')
+    .map(item => `<option value="${xmlEscape(item.value)}">${xmlEscape(item.label)}</option>`)
+    .join('');
+}
+
+function applyModalChristian(mode) {
+  const val = document.getElementById('modalChristianSelect').value;
+  if (!val) return;
+  if (mode === 'merged') {
+    setModalMergedRow(val);
+  } else {
+    setModalQuick(val);
+  }
+}
 
 // ============================================================================
-// 2. APPLICATION STATE & PERSISTENCE
+// 1. DEFAULT MASTER DATA & JANUARY 2027 CLEAN INITIALIZATION
+// ============================================================================
+// 2. APPLICATION STATE & PERSISTENCE (CLEAN JANUARY 2027 START)
 // ============================================================================
 
 let appState = {
   activeStage: 'primary', // 'primary' | 'prep'
-  month: 12,
-  year: 2026,
+  month: 1,
+  year: 2027,
   master: JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA)),
-  dates: [...DEC_2026_SEED.dates],
+  dates: generateWorkdaysForMonth(2027, 1),
   schedules: {
-    primary: JSON.parse(JSON.stringify(DEC_2026_SEED.primary)),
-    prep: JSON.parse(JSON.stringify(DEC_2026_SEED.prep))
+    primary: {},
+    prep: {}
   }
 };
 
@@ -710,23 +923,73 @@ let modalContext = {
 function loadFromStorage() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.master && parsed.schedules) {
-        appState = parsed;
-      }
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      appState = {
+        activeStage: parsed.activeStage === 'prep' ? 'prep' : 'primary',
+        month: parsed.month || 1,
+        year: parsed.year || 2027,
+        master: {
+          ...JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA)),
+          ...(parsed.master || {}),
+          primarySupervisors: Array.isArray(parsed.master?.primarySupervisors) && parsed.master.primarySupervisors.length
+            ? parsed.master.primarySupervisors
+            : JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA.primarySupervisors)),
+          prepSupervisors: Array.isArray(parsed.master?.prepSupervisors) && parsed.master.prepSupervisors.length
+            ? parsed.master.prepSupervisors
+            : JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA.prepSupervisors)),
+          primarySchools: Array.isArray(parsed.master?.primarySchools)
+            ? parsed.master.primarySchools
+            : [...DEFAULT_MASTER_DATA.primarySchools],
+          prepSchools: Array.isArray(parsed.master?.prepSchools)
+            ? parsed.master.prepSchools
+            : [...DEFAULT_MASTER_DATA.prepSchools]
+        },
+        dates: Array.isArray(parsed.dates) && parsed.dates.length
+          ? parsed.dates
+          : generateWorkdaysForMonth(parsed.year || 2027, parsed.month || 1),
+        schedules: {
+          primary: parsed.schedules?.primary && typeof parsed.schedules.primary === 'object' ? parsed.schedules.primary : {},
+          prep: parsed.schedules?.prep && typeof parsed.schedules.prep === 'object' ? parsed.schedules.prep : {}
+        }
+      };
     }
   } catch (e) {
     console.error('Error loading state:', e);
   }
 }
 
-function saveToStorage() {
+function saveToStorage(reasonLabel = 'تم الحفظ تلقائياً') {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    updateAutoSaveIndicator(reasonLabel);
   } catch (e) {
     console.error('Error saving state:', e);
+    updateAutoSaveIndicator('تعذر الحفظ المحلي', true);
   }
+}
+
+function updateAutoSaveIndicator(label = 'الحفظ التلقائي مفعل', isError = false) {
+  const pill = document.getElementById('autoSaveIndicator');
+  const dot = document.getElementById('autoSaveDot');
+  const text = document.getElementById('autoSaveText');
+  if (!pill || !dot || !text) return;
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+
+  if (isError) {
+    dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 inline-block';
+    text.textContent = label;
+  } else {
+    dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block';
+    text.textContent = `${label} • ${timeStr}`;
+  }
+
+  pill.classList.remove('save-pulse');
+  void pill.offsetWidth;
+  pill.classList.add('save-pulse');
 }
 
 // ============================================================================
@@ -789,21 +1052,6 @@ function formatArabicDateLabel(isoDate) {
   return `${dayName} ${m}/${d}`;
 }
 
-function generateWorkdaysForMonth(year, month) {
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const list = [];
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dt = new Date(year, month - 1, d);
-    const dow = dt.getDay(); // 5 = Friday, 6 = Saturday
-    if (dow !== 5 && dow !== 6) {
-      const mm = String(month).padStart(2, '0');
-      const dd = String(d).padStart(2, '0');
-      list.push(`${year}-${mm}-${dd}`);
-    }
-  }
-  return list;
-}
-
 function normalizeSchoolName(str) {
   return (str || '').trim().replace(/\s+/g, ' ');
 }
@@ -811,7 +1059,12 @@ function normalizeSchoolName(str) {
 function isExemptFromConflict(schoolName) {
   const clean = normalizeSchoolName(schoolName);
   if (!clean) return true;
-  const exemptKeywords = ['الادار', 'الإدار', 'بمدرسته', 'اجتماع'];
+  const exemptKeywords = [
+    'الادار', 'الإدار', 'بمدرسته', 'اجتماع', 'إجازة', 'اجازة',
+    'امتحانات', 'لجنة', 'عيد', 'صوم', 'الصوم', 'أسبوع الآلام',
+    'خميس العهد', 'أحد الشعانين', 'النيروز', 'الغطاس', 'القيامة',
+    'الميلاد', 'البشارة', 'التجلي', 'الصعود', 'العنصرة', 'مسيحية', 'دينية'
+  ];
   return exemptKeywords.some(k => clean.includes(k));
 }
 
@@ -964,7 +1217,7 @@ function checkFormConflict() {
   });
 
   if (conflicts.length > 0) {
-    alertText.textContent = `تنبيه تعارض: مدرسة "${schoolVal}" مسجلة في نفس اليوم (${formatArabicDateLabel(dateStr)}) للموجه: ${conflicts.join(' و ')}.`;
+    alertText.textContent = `تنبيه: المدرسة "${schoolVal}" مسجلة في نفس التاريخ للموجه: ${conflicts.join(' و ')}. يمكنك المتابعة أو اختيار مدرسة أخرى.`;
     alertBox.classList.remove('hidden');
   } else {
     alertBox.classList.add('hidden');
@@ -977,38 +1230,31 @@ function handleSchoolSearchInput() {
 }
 
 function openSchoolDropdown() {
-  const dropdown = document.getElementById('schoolDropdown');
   const query = normalizeSchoolName(document.getElementById('formSchoolInput').value);
   const schools = appState.activeStage === 'primary'
     ? appState.master.primarySchools
     : appState.master.prepSchools;
+  const dropdown = document.getElementById('schoolDropdown');
 
-  const filtered = query
-    ? schools.filter(s => s.includes(query))
-    : schools;
-
+  const filtered = query ? schools.filter(s => s.includes(query)) : schools;
   const exactMatch = schools.some(s => normalizeSchoolName(s) === query);
 
   let html = '';
   if (query && !exactMatch) {
     html += `
-      <div onclick="addNewSchoolAndSelect('${query.replace(/'/g, "\\'")}')" class="p-3 bg-emerald-50 hover:bg-emerald-100 border-b border-emerald-200 cursor-pointer flex items-center justify-between gap-2">
-        <div>
-          <div class="text-xs font-extrabold text-emerald-900">+ إضافة "${query}" كمدرسة جديدة</div>
-          <div class="text-[11px] text-emerald-700">سيتم حفظها في القائمة المعتمدة وتسجيلها فوراً</div>
-        </div>
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0">إضافة واعتماد</span>
+      <div onclick="selectFormSchool('${query.replace(/'/g, "\\'")}', true)" class="p-3 bg-emerald-50 hover:bg-emerald-100 border-b border-emerald-200 cursor-pointer flex items-center justify-between">
+        <span class="text-xs font-extrabold text-emerald-900">➕ اعتماد وإضافة المدرسة: "${query}"</span>
+        <span class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded font-bold">اعتماد</span>
       </div>
     `;
   }
 
   if (filtered.length === 0 && !query) {
-    html += `<div class="p-3 text-xs text-slate-500 text-center">لا توجد مدارس مسجلة</div>`;
+    html = `<div class="p-3 text-xs text-slate-500 text-center">لا توجد مدارس في القائمة</div>`;
   } else {
-    html += filtered.map(s => `
-      <div onclick="selectSchoolFromDropdown('${s.replace(/'/g, "\\'")}')" class="px-3.5 py-2.5 hover:bg-sky-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800 border-b border-slate-100 last:border-none flex items-center justify-between">
-        <span>${s}</span>
-        <span class="text-[11px] text-slate-400">اختيار</span>
+    html += filtered.slice(0, 60).map(s => `
+      <div onclick="selectFormSchool('${s.replace(/'/g, "\\'")}', false)" class="px-3.5 py-2 hover:bg-sky-50 cursor-pointer text-xs font-semibold text-slate-800 border-b border-slate-100 last:border-none">
+        ${s}
       </div>
     `).join('');
   }
@@ -1017,38 +1263,30 @@ function openSchoolDropdown() {
   dropdown.classList.remove('hidden');
 }
 
-function selectSchoolFromDropdown(schoolName) {
-  document.getElementById('formSchoolInput').value = schoolName;
+function selectFormSchool(name, addToMaster) {
+  document.getElementById('formSchoolInput').value = name;
   document.getElementById('schoolDropdown').classList.add('hidden');
-  checkFormConflict();
-}
-
-function addNewSchoolAndSelect(schoolName) {
-  const clean = normalizeSchoolName(schoolName);
-  if (!clean) return;
-  const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
-  if (!appState.master[listKey].includes(clean)) {
-    appState.master[listKey].push(clean);
-    saveToStorage();
-    document.getElementById('schoolCountBadge').textContent = `${appState.master[listKey].length} مدرسة معتمدة`;
-    showToast(`تمت إضافة "${clean}" إلى قائمة المدارس المعتمدة`, 'success');
+  if (addToMaster) {
+    const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
+    if (!appState.master[listKey].includes(name)) {
+      appState.master[listKey].push(name);
+      saveToStorage('تمت إضافة مدرسة جديدة');
+      showToast(`تمت إضافة "${name}" لقائمة المدارس المعتمدة`, 'success');
+    }
   }
-  selectSchoolFromDropdown(clean);
-  saveVisitFromForm();
+  checkFormConflict();
 }
 
 function clearSchoolInput() {
   document.getElementById('formSchoolInput').value = '';
-  document.getElementById('formSchoolInput').focus();
-  openSchoolDropdown();
   checkFormConflict();
+  openSchoolDropdown();
 }
 
-// Close dropdown on outside click
 document.addEventListener('click', (e) => {
-  const dropdown = document.getElementById('schoolDropdown');
   const input = document.getElementById('formSchoolInput');
-  if (dropdown && !dropdown.contains(e.target) && e.target !== input) {
+  const dropdown = document.getElementById('schoolDropdown');
+  if (input && dropdown && !input.contains(e.target) && !dropdown.contains(e.target)) {
     dropdown.classList.add('hidden');
   }
 });
@@ -1059,49 +1297,25 @@ function applyQuickValue(val) {
   saveVisitFromForm();
 }
 
-function applyMeetingRow() {
+function applyMergedRow(labelText) {
   const dateStr = document.getElementById('formDate').value;
   if (!dateStr) return;
-  appState.schedules[appState.activeStage][dateStr] = { _meeting: 'اجتماع الموجه الأول' };
-  document.getElementById('formSchoolInput').value = 'اجتماع الموجه الأول';
-  saveToStorage();
-  renderScheduleTable();
-  showToast(`تم تسجيل اجتماع الموجه الأول لجميع الموجهين يوم ${formatArabicDateLabel(dateStr)}`, 'info');
+  appState.schedules[appState.activeStage][dateStr] = { _meeting: labelText };
+  saveToStorage(`تم دمج ${labelText}`);
+  renderAllEntryUI();
+  showToast(`تم تسجيل "${labelText}" كصف مدمج لجميع الموجهين يوم ${formatArabicDateLabel(dateStr)}`, 'info');
 }
 
-function saveVisitFromForm() {
-  const supId = document.getElementById('formSupervisor').value;
-  const dateStr = document.getElementById('formDate').value;
-  const schoolVal = normalizeSchoolName(document.getElementById('formSchoolInput').value);
-
-  if (!supId || !dateStr) return;
-
-  const schedule = appState.schedules[appState.activeStage];
-  if (!schedule[dateStr]) schedule[dateStr] = {};
-
-  // If the day was a merged meeting row, convert it back to individual cells
-  if (schedule[dateStr]._meeting) {
-    delete schedule[dateStr]._meeting;
-  }
-
-  schedule[dateStr][supId] = schoolVal;
-
-  // Automatically add new school to master list if user typed a new one and clicked Save
-  if (schoolVal && !isExemptFromConflict(schoolVal)) {
-    const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
-    if (!appState.master[listKey].includes(schoolVal)) {
-      appState.master[listKey].push(schoolVal);
-      document.getElementById('schoolCountBadge').textContent = `${appState.master[listKey].length} مدرسة معتمدة`;
-      showToast(`تمت إضافة "${schoolVal}" للقائمة وحفظ الزيارة`, 'success');
-    } else {
-      showToast('تم حفظ الزيارة في خط السير بنجاح', 'success');
-    }
+function applyOfficialHoliday(holidayLabel, mmdd) {
+  const targetDate = `${appState.year}-${mmdd}`;
+  if (appState.dates.includes(targetDate)) {
+    appState.schedules[appState.activeStage][targetDate] = { _meeting: holidayLabel };
+    saveToStorage(`تم تطبيق ${holidayLabel}`);
+    renderAllEntryUI();
+    showToast(`تم تطبيق "${holidayLabel}" يوم ${formatArabicDateLabel(targetDate)}`, 'success');
   } else {
-    showToast('تم تحديث الخلية بنجاح', 'success');
+    applyMergedRow(holidayLabel);
   }
-
-  saveToStorage();
-  renderScheduleTable();
 }
 
 function deleteCurrentCell() {
@@ -1113,19 +1327,203 @@ function deleteCurrentCell() {
     delete schedule[dateStr][supId];
   }
   document.getElementById('formSchoolInput').value = '';
-  saveToStorage();
-  renderScheduleTable();
-  showToast('تم مسح الخلية', 'info');
+  saveToStorage('تم مسح الخلية');
+  renderAllEntryUI();
+  showToast('تم مسح الخلية المحددة', 'info');
+}
+
+function saveVisitFromForm() {
+  const supId = document.getElementById('formSupervisor').value;
+  const dateStr = document.getElementById('formDate').value;
+  const schoolVal = normalizeSchoolName(document.getElementById('formSchoolInput').value);
+
+  if (!supId || !dateStr) {
+    showToast('يرجى اختيار الموجه والتاريخ أولاً', 'warning');
+    return;
+  }
+  if (!schoolVal) {
+    showToast('يرجى اختيار مدرسة من القائمة أو كتابة اسم مدرسة جديدة', 'warning');
+    return;
+  }
+
+  const schedule = appState.schedules[appState.activeStage];
+  if (!schedule[dateStr]) schedule[dateStr] = {};
+  delete schedule[dateStr]._meeting;
+  schedule[dateStr][supId] = schoolVal;
+
+  if (!isExemptFromConflict(schoolVal)) {
+    const listKey = appState.activeStage === 'primary' ? 'primarySchools' : 'prepSchools';
+    if (!appState.master[listKey].includes(schoolVal)) {
+      appState.master[listKey].push(schoolVal);
+    }
+  }
+
+  saveToStorage('تم حفظ الزيارة تلقائياً');
+  renderAllEntryUI();
+  showToast(`تم حفظ "${schoolVal}" ليوم ${formatArabicDateLabel(dateStr)}`, 'success');
 }
 
 // ============================================================================
-// 6. SCHEDULE TABLE RENDERING & CONFLICT DETECTION
+// 6. SCHEDULE TABLE & MOBILE CARDS RENDERING
 // ============================================================================
+let scheduleViewMode = 'auto'; // 'auto' | 'table' | 'cards'
+let selectedSupervisorFilter = 'ALL';
+
+function isMobileViewport() {
+  return window.innerWidth <= 768;
+}
+
+function setScheduleViewMode(mode) {
+  scheduleViewMode = mode;
+  updateViewModeButtons();
+  renderScheduleTable();
+}
+
+function updateViewModeButtons() {
+  const effectiveCards = scheduleViewMode === 'cards' || (scheduleViewMode === 'auto' && isMobileViewport());
+  const btnTable = document.getElementById('viewModeTableBtn');
+  const btnCards = document.getElementById('viewModeCardsBtn');
+  if (!btnTable || !btnCards) return;
+
+  if (effectiveCards) {
+    btnCards.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white transition';
+    btnTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+  } else {
+    btnTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white transition';
+    btnCards.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-navy-900 transition';
+  }
+}
+
+function handleSupervisorFilterChange() {
+  selectedSupervisorFilter = document.getElementById('supervisorFilterSelect').value || 'ALL';
+  renderScheduleTable();
+}
+
+function renderSupervisorFilterOptions(supervisors) {
+  const sel = document.getElementById('supervisorFilterSelect');
+  if (!sel) return;
+  const current = selectedSupervisorFilter;
+  sel.innerHTML = `<option value="ALL">عرض جميع الموجهين (${supervisors.length})</option>` +
+    supervisors.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  if (current === 'ALL' || supervisors.some(s => s.id === current)) {
+    sel.value = current;
+  } else {
+    selectedSupervisorFilter = 'ALL';
+    sel.value = 'ALL';
+  }
+}
+
+function renderSupervisorsCompletionStrip(supervisors, schedule) {
+  const strip = document.getElementById('supervisorsCompletionStrip');
+  if (!strip) return;
+  const totalDays = appState.dates.length || 1;
+
+  strip.innerHTML = supervisors.map(s => {
+    let recordedCount = 0;
+    appState.dates.forEach(d => {
+      const dayData = schedule[d] || {};
+      const val = dayData._meeting ? dayData._meeting : normalizeSchoolName(dayData[s.id]);
+      if (val) recordedCount++;
+    });
+    const pct = Math.min(100, Math.round((recordedCount / totalDays) * 100));
+    const isSelected = selectedSupervisorFilter === s.id;
+
+    return `
+      <button type="button" onclick="toggleSupervisorQuickFilter('${s.id}')" class="text-right p-2.5 rounded-xl border transition ${isSelected ? 'bg-navy-900 text-white border-navy-900 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'}">
+        <div class="text-xs font-extrabold truncate">${s.name}</div>
+        <div class="flex items-center justify-between text-[11px] mt-1 ${isSelected ? 'text-amber-300' : 'text-slate-500'}">
+          <span>${recordedCount}/${appState.dates.length} يوم</span>
+          <span class="font-bold">${pct}%</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full ${isSelected ? 'bg-white/20' : 'bg-slate-200'} mt-1.5 overflow-hidden">
+          <div class="h-full ${isSelected ? 'bg-amber-400' : 'bg-emerald-600'} rounded-full transition-all" style="width:${pct}%"></div>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+function toggleSupervisorQuickFilter(supId) {
+  selectedSupervisorFilter = (selectedSupervisorFilter === supId) ? 'ALL' : supId;
+  const sel = document.getElementById('supervisorFilterSelect');
+  if (sel) sel.value = selectedSupervisorFilter;
+  if (selectedSupervisorFilter !== 'ALL') {
+    const formSup = document.getElementById('formSupervisor');
+    if (formSup) {
+      formSup.value = selectedSupervisorFilter;
+      onFormSelectionChange();
+    }
+  }
+  renderScheduleTable();
+}
+
+function renderMobileScheduleCards(supervisorsToShow, allSupervisors, schedule) {
+  const container = document.getElementById('scheduleCardsContainer');
+  if (!container) return;
+
+  container.innerHTML = appState.dates.map(dateStr => {
+    const dayData = schedule[dateStr] || {};
+    const dateLabel = formatArabicDateLabel(dateStr);
+
+    if (dayData._meeting) {
+      return `
+        <div class="p-3.5 rounded-2xl bg-amber-100/90 border border-amber-300 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-extrabold text-amber-950 bg-white/80 px-2.5 py-1 rounded-lg">${dateLabel}</span>
+            <button type="button" onclick="openCellModal('${dateStr}', '${allSupervisors[0]?.id || ''}')" class="text-xs font-bold text-amber-950 underline">تعديل</button>
+          </div>
+          <div class="text-sm font-extrabold text-amber-950 text-center py-1">${dayData._meeting}</div>
+        </div>
+      `;
+    }
+
+    const counts = {};
+    allSupervisors.forEach(s => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      if (val && !isExemptFromConflict(val)) {
+        counts[val] = (counts[val] || 0) + 1;
+      }
+    });
+
+    const itemsHtml = supervisorsToShow.map(s => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      const isConflict = val && counts[val] > 1;
+      return `
+        <div onclick="openCellModal('${dateStr}', '${s.id}')" class="flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${isConflict ? 'bg-red-50 border-red-300 text-red-900' : 'bg-slate-50 hover:bg-sky-50 border-slate-200/80 text-slate-800'}">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold truncate">${s.name}</div>
+            <div class="text-[10px] text-slate-500">${s.role}</div>
+          </div>
+          <div class="text-xs font-bold text-left shrink-0 max-w-[52%] truncate ${val ? (isConflict ? 'text-red-700' : 'text-navy-900') : 'text-slate-400'}">
+            ${val || 'لم يُسجل (اضغط)'}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-2">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <span class="text-xs sm:text-sm font-extrabold text-navy-900">${dateLabel}</span>
+          <button type="button" onclick="removeDateRow('${dateStr}')" class="text-[11px] font-bold text-rose-600 hover:bg-rose-50 px-2 py-0.5 rounded-lg">حذف اليوم</button>
+        </div>
+        <div class="space-y-1.5">
+          ${itemsHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
 
 function renderScheduleTable() {
   const table = document.getElementById('scheduleTable');
+  const tableWrapper = document.getElementById('scheduleTableWrapper');
+  const cardsContainer = document.getElementById('scheduleCardsContainer');
   const isPrimary = appState.activeStage === 'primary';
-  const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const allSupervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+  const supervisors = selectedSupervisorFilter === 'ALL'
+    ? allSupervisors
+    : allSupervisors.filter(s => s.id === selectedSupervisorFilter);
   const schedule = appState.schedules[appState.activeStage];
   const colSpanAll = supervisors.length + 1;
   const monthName = ARABIC_MONTHS[appState.month];
@@ -1133,8 +1531,27 @@ function renderScheduleTable() {
     ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName} ${appState.year} م`
     : `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الإعدادية والثانوية) لشهر ${monthName} ${appState.year} م`;
 
+  renderSupervisorFilterOptions(allSupervisors);
+  renderSupervisorsCompletionStrip(allSupervisors, schedule);
+  updateViewModeButtons();
+
   let totalVisits = 0;
   let hasAnyConflict = false;
+
+  // Calculate total visits & conflicts across all supervisors
+  appState.dates.forEach(dateStr => {
+    const dayData = schedule[dateStr] || {};
+    if (dayData._meeting) return;
+    const counts = {};
+    allSupervisors.forEach(s => {
+      const val = normalizeSchoolName(dayData[s.id]);
+      if (val) totalVisits++;
+      if (val && !isExemptFromConflict(val)) {
+        counts[val] = (counts[val] || 0) + 1;
+      }
+    });
+    if (Object.values(counts).some(c => c > 1)) hasAnyConflict = true;
+  });
 
   let html = `
     <thead>
@@ -1172,7 +1589,6 @@ function renderScheduleTable() {
     const dayData = schedule[dateStr] || {};
     const dateLabel = formatArabicDateLabel(dateStr);
 
-    // Check if merged meeting row
     if (dayData._meeting) {
       html += `
         <tr class="bg-amber-100/80 font-extrabold text-amber-950">
@@ -1180,7 +1596,7 @@ function renderScheduleTable() {
             <span>${dateLabel}</span>
             <button onclick="removeDateRow('${dateStr}')" title="حذف هذا اليوم" class="no-print opacity-0 group-hover:opacity-100 absolute left-1 top-1/2 -translate-y-1/2 text-rose-600 hover:bg-rose-100 rounded px-1 text-xs">✕</button>
           </td>
-          <td colspan="${supervisors.length}" onclick="openCellModal('${dateStr}', '${supervisors[0]?.id || ''}')" class="excel-cell-hover py-3 text-center text-sm">
+          <td colspan="${supervisors.length}" onclick="openCellModal('${dateStr}', '${allSupervisors[0]?.id || ''}')" class="excel-cell-hover py-3 text-center text-sm">
             ${dayData._meeting}
           </td>
         </tr>
@@ -1188,9 +1604,8 @@ function renderScheduleTable() {
       return;
     }
 
-    // Count occurrences on this day to highlight duplicates
     const counts = {};
-    supervisors.forEach(s => {
+    allSupervisors.forEach(s => {
       const val = normalizeSchoolName(dayData[s.id]);
       if (val && !isExemptFromConflict(val)) {
         counts[val] = (counts[val] || 0) + 1;
@@ -1207,9 +1622,7 @@ function renderScheduleTable() {
 
     supervisors.forEach(s => {
       const val = normalizeSchoolName(dayData[s.id]);
-      if (val) totalVisits++;
       const isConflict = val && counts[val] > 1;
-      if (isConflict) hasAnyConflict = true;
 
       html += `
         <td onclick="openCellModal('${dateStr}', '${s.id}')"
@@ -1223,7 +1636,6 @@ function renderScheduleTable() {
     html += `</tr>`;
   });
 
-  // Official Signature Footer Row (Matches Row 30-31 in Excel)
   const midColSpan = Math.max(1, supervisors.length - 2);
   html += `
     </tbody>
@@ -1238,6 +1650,16 @@ function renderScheduleTable() {
   `;
 
   table.innerHTML = html;
+  renderMobileScheduleCards(supervisors, allSupervisors, schedule);
+
+  const showCards = scheduleViewMode === 'cards' || (scheduleViewMode === 'auto' && isMobileViewport());
+  if (showCards) {
+    tableWrapper.classList.add('hidden');
+    cardsContainer.classList.remove('hidden');
+  } else {
+    tableWrapper.classList.remove('hidden');
+    cardsContainer.classList.add('hidden');
+  }
 
   document.getElementById('statsBadge').textContent = `إجمالي الزيارات المسجلة: ${totalVisits}`;
   const conflictBadge = document.getElementById('conflictSummaryBadge');
@@ -1378,12 +1800,12 @@ function setModalQuick(val) {
   saveModalCell();
 }
 
-function setModalMeetingRow() {
-  appState.schedules[appState.activeStage][modalContext.dateStr] = { _meeting: 'اجتماع الموجه الأول' };
+function setModalMergedRow(labelText) {
+  appState.schedules[appState.activeStage][modalContext.dateStr] = { _meeting: labelText };
   saveToStorage();
   closeCellModal();
   renderAllEntryUI();
-  showToast('تم تسجيل اجتماع الموجه الأول لليوم بالكامل', 'info');
+  showToast(`تم تسجيل "${labelText}" لليوم بالكامل`, 'info');
 }
 
 function clearModalCell() {
@@ -1531,21 +1953,31 @@ function confirmResetDefaults() {
   );
 }
 
-function confirmLoadDec2026Data() {
+function confirmApplyJan2027Holidays() {
   showConfirmDialog(
-    'تحميل بيانات ديسمبر 2026 الكاملة',
-    'سيتم تحميل خط سير شهر ديسمبر 2026 بالكامل للمرحلتين (الابتدائية والإعدادية والثانوية) كما في الملف الأصلي. هل تريد المتابعة؟',
+    'تطبيق أعياد شهر يناير الرسمية',
+    'سيتم تسجيل "إجازة عيد الميلاد المجيد" يوم الخميس 1/7 و"إجازة عيد الشرطة وثورة 25 يناير" يوم الإثنين 1/25 كصف مدمج لجميع الموجهين في الجدول الحالي. هل تريد المتابعة؟',
     () => {
-      appState.month = 12;
-      appState.year = 2026;
-      appState.dates = [...DEC_2026_SEED.dates];
-      appState.schedules = {
-        primary: JSON.parse(JSON.stringify(DEC_2026_SEED.primary)),
-        prep: JSON.parse(JSON.stringify(DEC_2026_SEED.prep))
-      };
+      const target7 = `${appState.year}-01-07`;
+      const target25 = `${appState.year}-01-25`;
+      let appliedCount = 0;
+
+      if (appState.dates.includes(target7)) {
+        appState.schedules[appState.activeStage][target7] = { _meeting: 'إجازة عيد الميلاد المجيد' };
+        appliedCount++;
+      }
+      if (appState.dates.includes(target25)) {
+        appState.schedules[appState.activeStage][target25] = { _meeting: 'إجازة عيد الشرطة وثورة 25 يناير' };
+        appliedCount++;
+      }
+
       saveToStorage();
       renderAllEntryUI();
-      showToast('تم تحميل بيانات ديسمبر 2026 الكاملة بنجاح', 'success');
+      if (appliedCount > 0) {
+        showToast('تم تطبيق أعياد شهر يناير الرسمية بنجاح', 'success');
+      } else {
+        showToast('تأكد من اختيار شهر يناير لإضافة أعياد يناير الرسمية تلقائياً', 'warning');
+      }
     }
   );
 }
@@ -1553,13 +1985,13 @@ function confirmLoadDec2026Data() {
 function confirmClearCurrentSchedule() {
   const label = appState.activeStage === 'primary' ? 'المرحلة الابتدائية' : 'المرحلة الإعدادية والثانوية';
   showConfirmDialog(
-    'تفريغ الجدول الحالي',
-    `هل تريد مسح جميع الزيارات المسجلة في جدول ${label} لبدء خط سير جديد فارغ؟ (ستظل بيانات الموجهين وقوائم المدارس مثبتة).`,
+    'مسح جدول الشهر الحالي',
+    `هل تريد مسح جميع الزيارات المسجلة في جدول ${label} لبدء خط سير جديد فارغ؟ (ستظل بيانات الموجهين وقوائم المدارس مثبتة بالكامل).`,
     () => {
       appState.schedules[appState.activeStage] = {};
-      saveToStorage();
+      saveToStorage('تم تفريغ الجدول');
       renderAllEntryUI();
-      showToast(`تم تفريغ جدول ${label} بنجاح`, 'info');
+      showToast(`تم مسح جدول ${label} بالكامل وهو جاهز الآن للتسجيل`, 'info');
     }
   );
 }
@@ -1970,7 +2402,7 @@ function exportToExcelOpenXML() {
     ]);
 
     const monthName = ARABIC_MONTHS[appState.month];
-    const fileName = `خط سير السادة الموجهين ${monthName} ${appState.year}.xlsx`;
+    const fileName = `خط_سير_السادة_الموجهين_${monthName}_${appState.year}.xlsx`;
 
     const url = URL.createObjectURL(zipBlob);
     const a = document.createElement('a');
@@ -1991,10 +2423,211 @@ function exportToExcelOpenXML() {
 // ============================================================================
 // 10. INITIALIZATION
 // ============================================================================
+// 10. PWA INSTALLABILITY, STANDALONE DETECTION & SERVICE WORKER
+// ============================================================================
+
+let deferredInstallPrompt = null;
+
+function isAppAlreadyInstalledOrStandalone() {
+  const isStandaloneDisplay = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+  const isIosStandalone = window.navigator.standalone === true;
+  const isAndroidTwa = document.referrer && document.referrer.startsWith('android-app://');
+  const wasInstalledFlag = localStorage.getItem('qena_pwa_installed') === 'true';
+  return Boolean(isStandaloneDisplay || isIosStandalone || isAndroidTwa || wasInstalledFlag);
+}
+
+function syncStandaloneAndInstallVisibility() {
+  const standalone = isAppAlreadyInstalledOrStandalone();
+  if (standalone) {
+    document.body.classList.add('is-standalone-app');
+  } else {
+    document.body.classList.remove('is-standalone-app');
+  }
+
+  const installBtn = document.getElementById('installPwaBtn');
+  if (!installBtn) return;
+
+  if (standalone || !deferredInstallPrompt) {
+    installBtn.classList.add('hidden');
+    installBtn.classList.remove('flex');
+  } else {
+    installBtn.classList.remove('hidden');
+    installBtn.classList.add('flex');
+  }
+}
+
+function generatePwaIconDataUrl() {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    // Gradient background
+    const grad = ctx.createLinearGradient(0, 0, 512, 512);
+    grad.addColorStop(0, '#0f2542');
+    grad.addColorStop(1, '#1e3a5f');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 512, 512, 96);
+    ctx.fill();
+
+    // Gold border accent
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.roundRect(22, 22, 468, 468, 80);
+    ctx.stroke();
+
+    // Document icon silhouette
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(136, 112, 240, 296, 24);
+    ctx.fill();
+
+    // Lines inside document
+    ctx.fillStyle = '#0f2542';
+    ctx.fillRect(176, 176, 160, 18);
+    ctx.fillRect(176, 224, 160, 18);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(176, 272, 112, 18);
+
+    // Arabic badge text
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 44px Cairo, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('خط السير', 256, 466);
+
+    return canvas.toDataURL('image/png');
+  } catch (e) {
+    return '';
+  }
+}
+
+function setupDynamicPwaManifestAndWorker() {
+  const iconUrl = generatePwaIconDataUrl();
+  if (iconUrl) {
+    const appleIcon = document.getElementById('appleTouchIconLink');
+    if (appleIcon) appleIcon.href = iconUrl;
+  }
+
+  const manifestObj = {
+    name: 'خط سير السادة الموجهين - إدارة قنا التعليمية',
+    short_name: 'خط سير الموجهين',
+    description: 'نظام تسجيل وتصدير خط سير السادة الموجهين لتوجيه الدراسات الاجتماعية بإدارة قنا التعليمية',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    orientation: 'any',
+    dir: 'rtl',
+    lang: 'ar',
+    background_color: '#f1f5f9',
+    theme_color: '#0f2542',
+    icons: iconUrl ? [
+      { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+      { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ] : []
+  };
+
+  try {
+    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+    const manifestUrl = URL.createObjectURL(manifestBlob);
+    const linkEl = document.getElementById('dynamicManifestLink');
+    if (linkEl) linkEl.href = manifestUrl;
+  } catch (e) {
+    console.error('Manifest setup failed:', e);
+  }
+
+  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+    const swCode = `
+      const CACHE_NAME = 'qena-supervisors-pwa-v1';
+      self.addEventListener('install', (event) => {
+        self.skipWaiting();
+      });
+      self.addEventListener('activate', (event) => {
+        event.waitUntil(self.clients.claim());
+      });
+      self.addEventListener('fetch', (event) => {
+        if (event.request.method !== 'GET') return;
+        event.respondWith(
+          fetch(event.request).catch(() => caches.match(event.request))
+        );
+      });
+    `;
+    try {
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    } catch (e) {
+      // Ignore SW restriction in sandboxed environments
+    }
+  }
+}
+
+async function installPwaApp() {
+  if (!deferredInstallPrompt) {
+    showToast('التطبيق مثبت بالفعل أو متاح للتثبيت من قائمة المتصفح (إضافة إلى الشاشة الرئيسية)', 'info');
+    return;
+  }
+  try {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === 'accepted') {
+      localStorage.setItem('qena_pwa_installed', 'true');
+      showToast('تم تثبيت التطبيق على هاتفك بنجاح!', 'success');
+    } else {
+      showToast('تم إلغاء تثبيت التطبيق', 'info');
+    }
+  } catch (e) {
+    console.error('Install prompt error:', e);
+  } finally {
+    syncStandaloneAndInstallVisibility();
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  if (isAppAlreadyInstalledOrStandalone()) {
+    syncStandaloneAndInstallVisibility();
+    return;
+  }
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  syncStandaloneAndInstallVisibility();
+});
+
+window.addEventListener('appinstalled', () => {
+  localStorage.setItem('qena_pwa_installed', 'true');
+  deferredInstallPrompt = null;
+  syncStandaloneAndInstallVisibility();
+  showToast('تم تثبيت التطبيق وتم إخفاء زر التثبيت تلقائياً', 'success');
+});
+
+if (window.matchMedia) {
+  const standaloneMq = window.matchMedia('(display-mode: standalone)');
+  if (standaloneMq.addEventListener) {
+    standaloneMq.addEventListener('change', syncStandaloneAndInstallVisibility);
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (scheduleViewMode === 'auto') {
+    renderScheduleTable();
+  }
+});
+
+// ============================================================================
+// 11. INITIALIZATION
+// ============================================================================
 
 window.addEventListener('DOMContentLoaded', () => {
+  setupDynamicPwaManifestAndWorker();
+  syncStandaloneAndInstallVisibility();
   loadFromStorage();
+  populateChristianOccasionOptions();
+  populateModalChristianOptions();
   renderAllEntryUI();
+  updateAutoSaveIndicator('الحفظ التلقائي مفعل');
 });
 </script>
 </body>
