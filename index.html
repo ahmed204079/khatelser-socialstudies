@@ -334,6 +334,23 @@
           </div>
         </div>
 
+        <!-- شريط تأكيد إلغاء الدمج لليوم المدمج -->
+        <div id="modalMergedStatusBox" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="modalMergedStatusText" class="text-xs font-extrabold text-amber-950"></span>
+            <button type="button" id="modalUnmergeToggleBtn" onclick="toggleUnmergeConfirmStep(true)" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl transition shrink-0">
+              فك دمج اليوم
+            </button>
+          </div>
+          <div id="modalUnmergeConfirmPanel" class="hidden bg-white border border-rose-300 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-rose-800">هل أنت متأكد من إلغاء الدمج وإعادة الخانات الفردية لكل موجه؟</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="toggleUnmergeConfirmStep(false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg">تراجع</button>
+              <button type="button" onclick="confirmUnmergeFromModal()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold px-3 py-1 rounded-lg">نعم، إلغاء الدمج</button>
+            </div>
+          </div>
+        </div>
+
         <!-- الأعياد والمناسبات الدينية -->
         <div class="bg-purple-50/80 border border-purple-200 rounded-2xl p-3.5 space-y-2.5">
           <div class="text-xs font-extrabold text-purple-900">🕌✝️ مناسبة دينية وأعياد رسمية حتى نهاية العام (إدراج للموجه أو دمج اليوم):</div>
@@ -1146,10 +1163,11 @@
       workdays.forEach(wd => {
         const dayEntry = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
         if (dayEntry.mergedBanner) {
+          const defaultSupId = supervisors[0]?.id || '';
           html += `
             <tr>
               <td class="font-extrabold bg-slate-50 text-navy-900 whitespace-nowrap">${wd.shortLabel}</td>
-              <td colspan="${supervisors.length}" class="${getMergedRowClass(dayEntry.mergedType)} py-2.5 px-3 cursor-pointer" onclick="clearMergedRow('${stage}', '${wd.iso}')" title="انقر لإلغاء الدمج">
+              <td colspan="${supervisors.length}" class="${getMergedRowClass(dayEntry.mergedType)} py-2.5 px-3 cursor-pointer" onclick="openCellModal('${stage}', '${wd.iso}', '${defaultSupId}', true)" title="انقر للتغيير أو إلغاء الدمج">
                 ${dayEntry.mergedBanner}
               </td>
             </tr>
@@ -1290,6 +1308,22 @@
       showBanner('تم إلغاء دمج اليوم وإعادة الخانات الفردية.', 'info');
     }
 
+    function toggleUnmergeConfirmStep(showConfirm) {
+      const panel = document.getElementById('modalUnmergeConfirmPanel');
+      if (!panel) return;
+      if (showConfirm) {
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function confirmUnmergeFromModal() {
+      const { stage, dateIso } = modalContext;
+      clearMergedRow(stage, dateIso);
+      closeCellModal();
+    }
+
     function renderUI() {
       const isPrimary = appState.activeStage === 'primary';
       const directorateEl = document.getElementById('headerDirectorate');
@@ -1334,7 +1368,7 @@
     }
 
     // نافذة الخلية
-    function openCellModal(stage, dateIso, supervisorId) {
+    function openCellModal(stage, dateIso, supervisorId, openedFromMerged = false) {
       modalContext = { stage, dateIso, supervisorId };
       const isPrimary = stage === 'primary';
       const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
@@ -1347,10 +1381,27 @@
       const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
       const dayLabel = `${ARABIC_WEEKDAYS[dt.getDay()]} ${Number(parts[1])}/${Number(parts[2])}`;
 
-      document.getElementById('modalTitle').textContent = `تسجيل / تعديل — ${isPrimary ? 'الابتدائي' : 'الإعدادي والثانوي'}`;
-      document.getElementById('modalSubtitle').textContent = `${sup ? sup.name : ''} • ${dayLabel}`;
+      document.getElementById('modalTitle').textContent = openedFromMerged
+        ? `تعديل اليوم المدمج — ${isPrimary ? 'الابتدائي' : 'الإعدادي والثانوي'}`
+        : `تسجيل / تعديل — ${isPrimary ? 'الابتدائي' : 'الإعدادي والثانوي'}`;
+      document.getElementById('modalSubtitle').textContent = openedFromMerged
+        ? `اليوم مدمج لجميع الموجهين • ${dayLabel}`
+        : `${sup ? sup.name : ''} • ${dayLabel}`;
       document.getElementById('modalSchoolInput').value = currentText || '';
       document.getElementById('modalChristianCategory').value = 'all';
+
+      const mergedBox = document.getElementById('modalMergedStatusBox');
+      const mergedText = document.getElementById('modalMergedStatusText');
+      toggleUnmergeConfirmStep(false);
+      if (mergedBox && mergedText) {
+        if (dayEntry.mergedBanner) {
+          mergedText.textContent = `الحالة الحالية لليوم: ${dayEntry.mergedBanner}`;
+          mergedBox.classList.remove('hidden');
+        } else {
+          mergedBox.classList.add('hidden');
+        }
+      }
+
       populateModalChristianSelect();
       handleModalSchoolInput();
 
