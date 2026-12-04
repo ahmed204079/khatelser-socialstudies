@@ -711,6 +711,36 @@
               <input id="masterDepartmentInput" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-white" />
             </div>
           </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-navy-900 text-xs sm:text-sm">شعار الإدارة التعليمية</span>
+                <button type="button" onclick="resetSingleLogo('directorate')" class="text-[11px] font-bold text-rose-700 hover:underline">استعادة الافتراضي</button>
+              </div>
+              <div class="flex items-center gap-3">
+                <img id="masterDirectorateLogoPreview" alt="شعار الإدارة" class="w-14 h-14 rounded-full border border-amber-400 bg-[#faf6e8] object-cover shrink-0" />
+                <div class="flex-1 space-y-1">
+                  <input id="masterDirectorateLogoInput" type="file" accept="image/*" onchange="handleLogoFileUpload(event, 'directorate')" class="block w-full text-xs text-slate-600 file:mr-0 file:ml-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-navy-900 file:text-white hover:file:bg-navy-800" />
+                  <p class="text-[11px] text-slate-500">يظهر مباشرة قبل اسم الإدارة التعليمية.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-navy-900 text-xs sm:text-sm">شعار التوجيه</span>
+                <button type="button" onclick="resetSingleLogo('department')" class="text-[11px] font-bold text-rose-700 hover:underline">استعادة الافتراضي</button>
+              </div>
+              <div class="flex items-center gap-3">
+                <img id="masterDepartmentLogoPreview" alt="شعار التوجيه" class="w-14 h-14 rounded-full border border-amber-400 bg-[#faf6e8] object-cover shrink-0" />
+                <div class="flex-1 space-y-1">
+                  <input id="masterDepartmentLogoInput" type="file" accept="image/*" onchange="handleLogoFileUpload(event, 'department')" class="block w-full text-xs text-slate-600 file:mr-0 file:ml-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-navy-900 file:text-white hover:file:bg-navy-800" />
+                  <p class="text-[11px] text-slate-500">يظهر مباشرة قبل اسم التوجيه.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -891,6 +921,8 @@
       return {
         directorate: 'إدارة قنا التعليمية',
         department: 'توجيه الدراسات الاجتماعية',
+        directorateLogo: '',
+        departmentLogo: '',
         adminPassword: 'admin123',
         primarySupervisors: [
           { id: 'p1', name: 'ا / طنطاوي حسين علي', role: 'موجه  إبتدائي', code: '150', password: '150' },
@@ -1084,6 +1116,8 @@
       return {
         directorate: String(src.directorate || defaults.directorate).trim(),
         department: String(src.department || defaults.department).trim(),
+        directorateLogo: typeof src.directorateLogo === 'string' ? src.directorateLogo : '',
+        departmentLogo: typeof src.departmentLogo === 'string' ? src.departmentLogo : '',
         adminPassword: String(src.adminPassword || defaults.adminPassword).trim() || 'admin123',
         primarySupervisors: mergeSupList(src.primarySupervisors, defaults.primarySupervisors),
         prepSupervisors: mergeSupList(src.prepSupervisors, defaults.prepSupervisors),
@@ -1295,72 +1329,133 @@
       return cachedEmblemUrl;
     }
 
+    function getDirectorateLogoUrl() {
+      return (appState.master && appState.master.directorateLogo) || getEmblemDataUrl();
+    }
+
+    function getDepartmentLogoUrl() {
+      return (appState.master && appState.master.departmentLogo) || getEmblemDataUrl();
+    }
+
+    function refreshMasterLogoPreviews() {
+      const dPrev = document.getElementById('masterDirectorateLogoPreview');
+      const pPrev = document.getElementById('masterDepartmentLogoPreview');
+      if (dPrev) dPrev.src = getDirectorateLogoUrl();
+      if (pPrev) pPrev.src = getDepartmentLogoUrl();
+    }
+
+    function handleLogoFileUpload(event, target) {
+      if (!isAdminUser()) return;
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const rawUrl = e && e.target ? e.target.result : '';
+        if (!rawUrl) return;
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const size = 180;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, 0, 0, size, size);
+          const resizedUrl = canvas.toDataURL('image/png');
+          if (target === 'directorate') {
+            appState.master.directorateLogo = resizedUrl;
+          } else {
+            appState.master.departmentLogo = resizedUrl;
+          }
+          refreshMasterLogoPreviews();
+          showBanner('تم تحميل الشعار الجديد — اضغط «تثبيت وحفظ كافة الإعدادات» لاعتماده.', 'info');
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetSingleLogo(target) {
+      if (!isAdminUser()) return;
+      if (target === 'directorate') {
+        appState.master.directorateLogo = '';
+        const inp = document.getElementById('masterDirectorateLogoInput');
+        if (inp) inp.value = '';
+      } else {
+        appState.master.departmentLogo = '';
+        const inp = document.getElementById('masterDepartmentLogoInput');
+        if (inp) inp.value = '';
+      }
+      refreshMasterLogoPreviews();
+    }
+
     function applyEmblemAndPwaAssets() {
       const emblemUrl = getEmblemDataUrl();
       const headerImg = document.getElementById('headerEmblemImg');
-      if (headerImg && emblemUrl) headerImg.src = emblemUrl;
+      if (headerImg) headerImg.src = getDirectorateLogoUrl() || emblemUrl;
 
       const appleIcon = document.getElementById('appleTouchIconLink');
       if (appleIcon && emblemUrl) appleIcon.href = emblemUrl;
 
       const manifestLink = document.getElementById('pwaManifestLink');
-      if (manifestLink) {
-        const manifest = {
-          name: 'خط السير - توجيه الدراسات الاجتماعية بإدارة قنا التعليمية',
-          short_name: 'خط السير',
-          start_url: '.',
-          display: 'standalone',
-          background_color: '#0f2542',
-          theme_color: '#0f2542',
-          dir: 'rtl',
-          lang: 'ar',
-          icons: emblemUrl ? [{ src: emblemUrl, sizes: '240x240', type: 'image/png' }] : []
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-        manifestLink.href = URL.createObjectURL(blob);
+      if (manifestLink && !manifestLink.dataset.initialized) {
+        try {
+          const manifestObj = {
+            name: 'خط السير - توجيه الدراسات الاجتماعية',
+            short_name: 'خط السير',
+            start_url: './',
+            display: 'standalone',
+            background_color: '#0f2542',
+            theme_color: '#0f2542',
+            icons: emblemUrl ? [{ src: emblemUrl, sizes: '240x240', type: 'image/png' }] : []
+          };
+          const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          manifestLink.href = URL.createObjectURL(blob);
+          manifestLink.dataset.initialized = '1';
+        } catch (e) {}
       }
     }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
-      const btn = document.getElementById('installAppBtn');
-      if (btn) btn.classList.remove('hidden');
+      const installBtn = document.getElementById('installAppBtn');
+      if (installBtn) installBtn.classList.remove('hidden');
     });
 
     async function triggerInstallPrompt() {
-      if (!deferredInstallPrompt) {
-        showBanner('يمكنك إضافة الصفحة إلى الشاشة الرئيسية من قائمة المتصفح (Add to Home Screen).', 'info');
-        return;
-      }
+      if (!deferredInstallPrompt) return;
       deferredInstallPrompt.prompt();
       await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
-      const btn = document.getElementById('installAppBtn');
-      if (btn) btn.classList.add('hidden');
+      const installBtn = document.getElementById('installAppBtn');
+      if (installBtn) installBtn.classList.add('hidden');
     }
 
-    // إدارة تسجيل الدخول والصلاحيات
-    function openLoginModal(preselectStage = null, preselectSupervisorId = null) {
+    function populateLoginSupervisorSelect() {
       const sel = document.getElementById('loginSupervisorSelect');
-      const pList = appState.master.primarySupervisors || [];
-      const sList = appState.master.prepSupervisors || [];
+      if (!sel) return;
+      const primaryOptions = (appState.master.primarySupervisors || []).map(s =>
+        `<option value="primary:${s.id}">${s.name}</option>`
+      );
+      const prepOptions = (appState.master.prepSupervisors || []).map(s =>
+        `<option value="prep:${s.id}">${s.name}</option>`
+      );
+      sel.innerHTML =
+        `<optgroup label="موجهي المرحلة الابتدائية">${primaryOptions.join('')}</optgroup>` +
+        `<optgroup label="موجهي الإعدادي والثانوي">${prepOptions.join('')}</optgroup>`;
+    }
 
-      sel.innerHTML = `
-        <optgroup label="موجهي المرحلة الابتدائية">
-          ${pList.map(s => `<option value="primary:${s.id}">${s.name} ${s.code ? `(كود ${s.code})` : ''}</option>`).join('')}
-        </optgroup>
-        <optgroup label="موجهي المرحلة الإعدادية والثانوية">
-          ${sList.map(s => `<option value="prep:${s.id}">${s.name} ${s.code ? `(كود ${s.code})` : ''}</option>`).join('')}
-        </optgroup>
-      `;
-
+    function openLoginModal(defaultStage = null, defaultSupervisorId = null) {
+      populateLoginSupervisorSelect();
       switchLoginAccountType('supervisor');
-
-      if (preselectStage && preselectSupervisorId) {
-        sel.value = `${preselectStage}:${preselectSupervisorId}`;
-      } else if (currentAuthSession.role === 'supervisor' && currentAuthSession.stage && currentAuthSession.supervisorId) {
-        sel.value = `${currentAuthSession.stage}:${currentAuthSession.supervisorId}`;
+      const sel = document.getElementById('loginSupervisorSelect');
+      if (sel) {
+        if (defaultStage && defaultSupervisorId) {
+          sel.value = `${defaultStage}:${defaultSupervisorId}`;
+        } else if (currentAuthSession.role === 'supervisor' && currentAuthSession.stage && currentAuthSession.supervisorId) {
+          sel.value = `${currentAuthSession.stage}:${currentAuthSession.supervisorId}`;
+        }
       }
 
       document.getElementById('loginPasswordInput').value = '';
@@ -1646,9 +1741,13 @@
       const workdays = generateWorkdaysForMonth(appState.year, appState.month);
       const monthName = ARABIC_MONTHS[appState.month] || '';
       const totalCols = supervisors.length + 1;
-      const emblemUrl = getEmblemDataUrl();
-      const emblemImgTag = emblemUrl
-        ? `<img src="${emblemUrl}" alt="شعار" class="w-7 h-7 emblem-badge-img border border-amber-500/70 shrink-0" />`
+      const dirLogoUrl = getDirectorateLogoUrl();
+      const deptLogoUrl = getDepartmentLogoUrl();
+      const dirLogoTag = dirLogoUrl
+        ? `<img src="${dirLogoUrl}" alt="شعار الإدارة" class="w-7 h-7 emblem-badge-img border border-amber-500/70 shrink-0" />`
+        : '';
+      const deptLogoTag = deptLogoUrl
+        ? `<img src="${deptLogoUrl}" alt="شعار التوجيه" class="w-7 h-7 emblem-badge-img border border-amber-500/70 shrink-0" />`
         : '';
 
       const titleText = isPrimary
@@ -1659,13 +1758,13 @@
       html += `<thead>`;
       html += `<tr>
         <td colspan="${totalCols}" class="bg-white font-extrabold text-navy-900 text-right px-3 py-2">
-          <div class="flex items-center gap-2">${emblemImgTag}<span>${appState.master.directorate}</span></div>
+          <div class="flex items-center gap-2">${dirLogoTag}<span>${appState.master.directorate}</span></div>
         </td>
       </tr>`;
 
       html += `<tr>
         <td colspan="${totalCols}" class="bg-white font-extrabold text-navy-900 text-right px-3 py-2">
-          <div class="flex items-center gap-2">${emblemImgTag}<span>${appState.master.department}</span></div>
+          <div class="flex items-center gap-2">${deptLogoTag}<span>${appState.master.department}</span></div>
         </td>
       </tr>`;
 
@@ -1683,6 +1782,7 @@
       </tr>`;
 
       html += `<tr class="bg-slate-200 font-extrabold text-navy-950">
+        <td class="font-extrabold bg-slate-100 text-navy-900">رقم البصمة</td>
         ${supervisors.map(s => `<td class="font-extrabold tracking-wide">${s.code || ''}</td>`).join('')}
       </tr>`;
 
@@ -1819,7 +1919,6 @@
       renderMobileSequentialCards(appState.activeStage);
     }
 
-    // نافذة الخلية مع التحقق من الصلاحيات والتعارض
     function openCellModal(stage, dateIso, supervisorId, openedFromMerged = false) {
       if (currentAuthSession.role === 'guest') {
         const supList = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
@@ -2180,7 +2279,6 @@
       showBanner(`تم إدراج (${title}) بنجاح.`, 'success');
     }
 
-    // نافذة البيانات الأساسية والصلاحيات (للأدمن فقط)
     function openMasterModal() {
       if (!isAdminUser()) {
         showBanner('لوحة البيانات الأساسية وإدارة كلمات المرور متاحة لحساب الأدمن فقط.', 'warning');
@@ -2189,6 +2287,11 @@
       }
       document.getElementById('masterDirectorateInput').value = appState.master.directorate;
       document.getElementById('masterDepartmentInput').value = appState.master.department;
+      const dLogoInp = document.getElementById('masterDirectorateLogoInput');
+      const pLogoInp = document.getElementById('masterDepartmentLogoInput');
+      if (dLogoInp) dLogoInp.value = '';
+      if (pLogoInp) pLogoInp.value = '';
+      refreshMasterLogoPreviews();
 
       document.getElementById('masterPrimarySupervisorsInput').value = (appState.master.primarySupervisors || [])
         .map(s => `${s.name} | ${s.role || ''} | ${s.code || ''}`)
@@ -2338,7 +2441,6 @@
       showBanner('تمت استعادة البيانات الافتراضية المعتمدة.', 'info');
     }
 
-    // إجراءات سريعة (للأدمن فقط)
     function applyJanuaryOfficialHolidays() {
       if (!isAdminUser()) {
         showBanner('تطبيق الأعياد الرسمية متاح لحساب الأدمن فقط.', 'warning');
@@ -2424,7 +2526,6 @@
       showBanner('تم تفريغ بيانات المرحلة الحالية.', 'info');
     }
 
-    // الطباعة في صفحة A4 واحدة منسقة تملأ مساحة الصفحة
     function printSinglePageA4() {
       const mount = document.getElementById('scheduleSheetMount');
       if (!mount) {
@@ -2454,7 +2555,6 @@
       setTimeout(() => window.print(), 60);
     }
 
-    // تصدير ملف الإكسيل OpenXML (.xlsx) متوافق مع Microsoft Excel
     function xmlEscape(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -2875,7 +2975,6 @@
       }
     }
 
-    // تهيئة التطبيق والتحميل الأولي
     appState = loadStateFromLocal();
     loadAuthSession();
     renderUI();
