@@ -105,34 +105,90 @@
     }
 
     @media print {
-      body {
-        background: #ffffff !important;
-        padding: 0 !important;
+      @page {
+        size: A4 landscape;
+        margin: 5mm 6mm;
       }
+
+      html, body {
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
       .no-print {
         display: none !important;
       }
+
+      main,
+      section,
+      #desktopScheduleContainer,
+      #scheduleSheetMount {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+      }
+
       .print-only-block {
         display: block !important;
       }
-      .shadow-lg,
-      .shadow-md,
-      .shadow-sm {
-        box-shadow: none !important;
+
+      .excel-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
       }
+
+      .excel-table tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+
       .excel-table th,
       .excel-table td {
         border: 1px solid #000000 !important;
-        padding: 5px 4px;
-        font-size: 11px;
+        padding: 2px 3px !important;
+        font-size: 9.2px !important;
+        line-height: 1.15 !important;
+        word-wrap: break-word !important;
+        overflow-wrap: break-word !important;
       }
+
+      .excel-table thead tr:nth-child(1) td,
+      .excel-table thead tr:nth-child(2) td {
+        padding: 2px 6px !important;
+        font-size: 10.5px !important;
+      }
+
+      .excel-table thead tr:nth-child(3) td {
+        padding: 3px 6px !important;
+        font-size: 11.5px !important;
+      }
+
+      .excel-table tbody tr:last-child td {
+        padding: 6px 4px !important;
+        font-size: 10.5px !important;
+      }
+
+      .emblem-badge-img {
+        width: 22px !important;
+        height: 22px !important;
+      }
+
       .excel-cell-own,
       .excel-cell-locked {
         background-color: #ffffff !important;
-      }
-      @page {
-        size: landscape;
-        margin: 8mm;
       }
     }
   </style>
@@ -172,9 +228,9 @@
             <span>📊</span>
             <span>تصدير Excel (.xlsx)</span>
           </button>
-          <button type="button" onclick="window.print()" class="bg-amber-400 hover:bg-amber-500 text-navy-950 font-extrabold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm shadow transition flex items-center gap-1.5">
+          <button type="button" onclick="printSinglePageA4()" class="bg-amber-400 hover:bg-amber-500 text-navy-950 font-extrabold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm shadow transition flex items-center gap-1.5">
             <span>🖨️</span>
-            <span>طباعة / PDF</span>
+            <span>طباعة / PDF (صفحة A4)</span>
           </button>
           <button id="headerMasterBtn" type="button" onclick="openMasterModal()" class="bg-amber-300/20 hover:bg-amber-300/30 text-amber-200 border-2 border-amber-400 font-extrabold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5 shadow-sm">
             <span>⚙️</span>
@@ -908,7 +964,7 @@
 
     let appState = createInitialState();
     let currentAuthSession = {
-      role: 'guest', // 'guest' | 'supervisor' | 'admin'
+      role: 'guest',
       supervisorId: null,
       stage: null,
       name: 'زائر (وضع العرض)'
@@ -1177,6 +1233,47 @@
         banner.classList.add('hidden');
       }, 4500);
     }
+
+    // طباعة وضبط القياس لصفحة A4 واحدة
+    function applyA4SinglePagePrintScale() {
+      const table = document.querySelector('#scheduleSheetMount .excel-table');
+      if (!table) return;
+      table.style.zoom = '';
+      table.style.transform = '';
+      table.style.transformOrigin = '';
+
+      // أبعاد صفحة A4 بالعرض (Landscape) بالمليمتر مع الهوامش المحجوزة (~195مم ارتفاع × ~282مم عرض)
+      const maxPrintableHeightPx = 710;
+      const maxPrintableWidthPx = 1040;
+      const rect = table.getBoundingClientRect();
+      if (!rect.height || !rect.width) return;
+
+      const scaleH = maxPrintableHeightPx / rect.height;
+      const scaleW = maxPrintableWidthPx / rect.width;
+      const optimalScale = Math.min(1, scaleH, scaleW);
+
+      if (optimalScale < 1) {
+        table.style.zoom = optimalScale.toFixed(3);
+      }
+    }
+
+    function resetA4PrintScale() {
+      const table = document.querySelector('#scheduleSheetMount .excel-table');
+      if (!table) return;
+      table.style.zoom = '';
+      table.style.transform = '';
+      table.style.transformOrigin = '';
+    }
+
+    function printSinglePageA4() {
+      applyA4SinglePagePrintScale();
+      setTimeout(() => {
+        window.print();
+      }, 80);
+    }
+
+    window.addEventListener('beforeprint', applyA4SinglePagePrintScale);
+    window.addEventListener('afterprint', resetA4PrintScale);
 
     // إدارة تسجيل الدخول والصلاحيات
     function openLoginModal() {
@@ -1587,6 +1684,10 @@
 
       let html = `
         <table class="excel-table">
+          <colgroup>
+            <col style="width: 112px;" />
+            ${supervisors.map(() => `<col />`).join('')}
+          </colgroup>
           <thead>
             <tr class="bg-slate-50 text-navy-900 font-extrabold">
               <td colspan="${topLeftColspan}" class="text-right px-4 py-2 text-sm border-b-0">
@@ -1610,10 +1711,10 @@
               <td colspan="${totalCols}" class="py-2.5 px-3">${titleText}</td>
             </tr>
             <tr class="bg-sky-50 text-navy-900 font-extrabold">
-              <th rowspan="3" class="w-40 bg-sky-100 text-navy-900 font-extrabold">التاريخ</th>
+              <th rowspan="3" class="bg-sky-100 text-navy-900 font-extrabold">التاريخ</th>
               ${supervisors.map(sup => {
                 const isOwnCol = currentAuthSession.role === 'supervisor' && currentAuthSession.stage === stage && currentAuthSession.supervisorId === sup.id;
-                return `<th class="px-2 py-2 font-extrabold ${isOwnCol ? 'bg-amber-200 text-navy-950' : ''}">${sup.name}${isOwnCol ? ' <span class="block text-[10px] text-amber-900">(عمودك)</span>' : ''}</th>`;
+                return `<th class="px-2 py-2 font-extrabold ${isOwnCol ? 'bg-amber-200 text-navy-950' : ''}">${sup.name}${isOwnCol ? ' <span class="block text-[10px] text-amber-900 no-print">(عمودك)</span>' : ''}</th>`;
               }).join('')}
             </tr>
             <tr class="bg-slate-100 text-slate-800 font-bold text-xs">
@@ -1962,7 +2063,6 @@
       document.getElementById('modalSchoolInput').value = currentText || '';
       document.getElementById('modalChristianCategory').value = 'all';
 
-      // إظهار أو إخفاء أزرار الدمج الخاصة بالأدمن فقط
       document.querySelectorAll('[data-admin-only="true"]').forEach(el => {
         if (isAdminUser()) el.classList.remove('hidden');
         else el.classList.add('hidden');
@@ -2373,7 +2473,6 @@
       const department = (document.getElementById('masterDepartmentInput').value || '').trim() || 'توجيه الدراسات الاجتماعية';
       const newAdminPass = (document.getElementById('masterAdminPasswordInput').value || '').trim() || 'admin123';
 
-      // جمع كلمات المرور المعدلة للموجهين الحاليين قبل إعادة بناء القائمة
       const passMap = new Map();
       document.querySelectorAll('input[data-pass-stage][data-pass-id]').forEach(inp => {
         const key = `${inp.getAttribute('data-pass-stage')}:${inp.getAttribute('data-pass-id')}`;
@@ -2910,9 +3009,14 @@
       const hasEmblemMedia = Boolean(getEmblemPngBytes());
       const drawingRelAttr = hasEmblemMedia ? ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"` : '';
       const drawingTag = hasEmblemMedia ? `<drawing r:id="rIdDrawing1"/>` : '';
+      const lastRowNum = Math.max(1, rowNum - 1);
 
       return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"${drawingRelAttr}>
+  <sheetPr>
+    <pageSetUpPr fitToPage="1"/>
+  </sheetPr>
+  <dimension ref="A1:${lastColLetter}${lastRowNum}"/>
   <sheetViews>
     <sheetView rightToLeft="1" workbookViewId="0"/>
   </sheetViews>
@@ -2922,8 +3026,9 @@
     ${rowsXml.join('\n    ')}
   </sheetData>
   ${mergeXml}
-  ${drawingTag}
+  <pageMargins left="0.35" right="0.35" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
   <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>
+  ${drawingTag}
 </worksheet>`;
     }
 
@@ -2942,7 +3047,7 @@
     <xdr:to>
       <xdr:col>${colIdx}</xdr:col>
       <xdr:colOff>560000</xdr:colOff>
-      <xdr:row>2</xdr:row>
+      <xdr:row>1</xdr:row>
       <xdr:rowOff>320000</xdr:rowOff>
     </xdr:to>
     <xdr:pic>
@@ -2955,7 +3060,11 @@
         <a:stretch><a:fillRect/></a:stretch>
       </xdr:blipFill>
       <xdr:spPr>
-        <a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>
+        <a:xfrm>
+          <a:off x="0" y="0"/>
+          <a:ext cx="520000" cy="520000"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
       </xdr:spPr>
     </xdr:pic>
     <xdr:clientData/>
@@ -3124,15 +3233,18 @@
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="8">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="3" fillId="0" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="3" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="3" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
   </cellXfs>
+  <cellStyles count="1">
+    <cellStyle name="Normal" xfId="0" builtinId="0"/>
+  </cellStyles>
 </styleSheet>`;
 
         const sheet1Xml = buildWorksheetXML('primary');
