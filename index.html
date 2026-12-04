@@ -158,11 +158,34 @@
       .excel-table th,
       .excel-table td {
         border: 1px solid #000000 !important;
-        padding: 2px 3px !important;
-        font-size: 9.2px !important;
-        line-height: 1.15 !important;
+        padding: 4px 5px !important;
+        font-size: 10.5px !important;
+        line-height: 1.25 !important;
         word-wrap: break-word !important;
         overflow-wrap: break-word !important;
+      }
+
+      .excel-table thead tr:nth-child(1) td,
+      .excel-table thead tr:nth-child(2) td {
+        padding: 4px 8px !important;
+        font-size: 11.5px !important;
+      }
+
+      .excel-table thead tr:nth-child(3) td {
+        padding: 5px 8px !important;
+        font-size: 12.5px !important;
+      }
+
+      .excel-table tbody tr:last-child td {
+        padding-top: 8px !important;
+        padding-bottom: 34px !important;
+        vertical-align: top !important;
+        font-size: 11.5px !important;
+      }
+
+      .emblem-badge-img {
+        width: 24px !important;
+        height: 24px !important;
       }
 
       .excel-table thead tr:nth-child(1) td,
@@ -618,7 +641,7 @@
         <!-- تبويب الموجهين -->
         <div id="masterPaneSupervisors" class="space-y-4">
           <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-950 font-bold">
-            اكتب كل موجه في سطر مستقل: للمرحلتين الابتدائية والإعدادية والثانوية <span class="underline">الاسم | الصفة | رقم البصمة (الكود)</span>.
+            اكتب كل موجه في سطر مستقل: <span class="underline">الاسم | الصفة | رقم البصمة (الكود)</span>.
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
@@ -983,26 +1006,52 @@
       supervisorId: '',
       schoolListType: 'primary'
     };
+    let pendingCellAfterLogin = null;
 
     function getCurrentMonthKey() {
       return `${appState.year}-${String(appState.month).padStart(2, '0')}`;
     }
 
-    function isCurrentMonthLocked() {
-      return Boolean(appState.lockedMonths && appState.lockedMonths[getCurrentMonthKey()]);
+    function isMonthLocked(year = appState.year, month = appState.month) {
+      const key = `${year}-${String(month).padStart(2, '0')}`;
+      return Boolean(appState.lockedMonths && appState.lockedMonths[key]);
     }
 
     function isAdminUser() {
       return currentAuthSession.role === 'admin';
     }
 
-    function canEditCell(stage, supervisorId) {
-      if (isAdminUser()) return true;
+    function canEditSupervisorCell(stage, supervisorId) {
+      if (isMonthLocked()) return false;
+      if (currentAuthSession.role === 'admin') return true;
       if (currentAuthSession.role === 'supervisor') {
-        if (isCurrentMonthLocked()) return false;
         return currentAuthSession.stage === stage && currentAuthSession.supervisorId === supervisorId;
       }
       return false;
+    }
+
+    function loadAuthSession() {
+      try {
+        const raw = sessionStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.role === 'admin') {
+          currentAuthSession = { role: 'admin', supervisorId: null, stage: null, name: 'الأدمن (الموجه الأول)' };
+        } else if (parsed && parsed.role === 'supervisor' && parsed.supervisorId && parsed.stage) {
+          const list = parsed.stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+          const found = (list || []).find(s => s.id === parsed.supervisorId);
+          if (found) {
+            currentAuthSession = {
+              role: 'supervisor',
+              supervisorId: found.id,
+              stage: parsed.stage,
+              name: found.name
+            };
+          }
+        }
+      } catch (e) {
+        currentAuthSession = { role: 'guest', supervisorId: null, stage: null, name: 'زائر (وضع العرض)' };
+      }
     }
 
     function saveAuthSession() {
@@ -1011,468 +1060,165 @@
       } catch (e) {}
     }
 
-    function loadAuthSession() {
-      try {
-        const raw = sessionStorage.getItem(AUTH_SESSION_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.role) {
-          currentAuthSession = parsed;
-        }
-      } catch (e) {}
+    function mergeMasterWithDefaults(incomingMaster) {
+      const defaults = createDefaultMasterData();
+      const src = incomingMaster || {};
+
+      const mergeSupList = (incomingList, defaultList) => {
+        const arr = Array.isArray(incomingList) && incomingList.length ? incomingList : defaultList;
+        return arr.map((item, idx) => {
+          const fb = defaultList[idx] || {};
+          const code = String((item && item.code) || fb.code || '').trim();
+          const pwd = String((item && item.password) || code || fb.password || '1234').trim();
+          return {
+            id: (item && item.id) || fb.id || `sup_${idx + 1}`,
+            name: String((item && item.name) || fb.name || '').trim(),
+            role: String((item && item.role) || fb.role || '').trim(),
+            code,
+            password: pwd
+          };
+        });
+      };
+
+      const hasExplicitThreeLists =
+        Array.isArray(src.primarySchools) ||
+        Array.isArray(src.prepSchools) ||
+        Array.isArray(src.secondarySchools);
+
+      let primarySchools = Array.isArray(src.primarySchools) && src.primarySchools.length
+        ? src.primarySchools
+        : defaults.primarySchools;
+      let prepSchools = Array.isArray(src.prepSchools) ? src.prepSchools : [];
+      let secondarySchools = Array.isArray(src.secondarySchools) ? src.secondarySchools : [];
+
+      if (!hasExplicitThreeLists) {
+        const combined = Array.isArray(src.schools) && src.schools.length ? src.schools : DEFAULT_PREP_SCHOOLS;
+        prepSchools = combined.filter(sc => !isSecondarySchoolName(sc));
+        secondarySchools = combined.filter(sc => isSecondarySchoolName(sc));
+      } else if (!prepSchools.length && !secondarySchools.length) {
+        prepSchools = defaults.prepSchools;
+        secondarySchools = defaults.secondarySchools;
+      }
+
+      return {
+        directorate: String(src.directorate || defaults.directorate).trim(),
+        department: String(src.department || defaults.department).trim(),
+        adminPassword: String(src.adminPassword || defaults.adminPassword).trim() || 'admin123',
+        primarySupervisors: mergeSupList(src.primarySupervisors, defaults.primarySupervisors),
+        prepSupervisors: mergeSupList(src.prepSupervisors, defaults.prepSupervisors),
+        primarySchools: primarySchools.map(s => String(s || '').trim()).filter(Boolean),
+        prepSchools: prepSchools.map(s => String(s || '').trim()).filter(Boolean),
+        secondarySchools: secondarySchools.map(s => String(s || '').trim()).filter(Boolean)
+      };
     }
 
-    function updateCloudSyncBadge(text, mode = 'active') {
+    function normalizeState(raw) {
+      const base = createInitialState();
+      if (!raw || typeof raw !== 'object') return base;
+      const year = Number(raw.year) || base.year;
+      const month = Number(raw.month) || base.month;
+      const master = mergeMasterWithDefaults(raw.master);
+
+      const ensureSchedule = (stage) => {
+        const emptyMap = createEmptyScheduleMap(year, month);
+        const rawStageMap = (raw.schedules && raw.schedules[stage]) || {};
+        Object.keys(emptyMap).forEach(iso => {
+          const dayEntry = rawStageMap[iso];
+          if (dayEntry && typeof dayEntry === 'object') {
+            emptyMap[iso] = {
+              mergedBanner: dayEntry.mergedBanner || null,
+              mergedType: dayEntry.mergedType || null,
+              visits: typeof dayEntry.visits === 'object' && dayEntry.visits !== null ? { ...dayEntry.visits } : {}
+            };
+          }
+        });
+        return emptyMap;
+      };
+
+      return {
+        year,
+        month,
+        activeStage: raw.activeStage === 'prep' ? 'prep' : 'primary',
+        lockedMonths: typeof raw.lockedMonths === 'object' && raw.lockedMonths !== null ? { ...raw.lockedMonths } : {},
+        lastSavedAt: raw.lastSavedAt || base.lastSavedAt,
+        master,
+        schedules: {
+          primary: ensureSchedule('primary'),
+          prep: ensureSchedule('prep')
+        }
+      };
+    }
+
+    function updateSyncBadge(text, mode = 'ok') {
       const el = document.getElementById('syncStatusText');
-      if (!el) return;
-      el.textContent = text;
       const badge = document.getElementById('autoSaveBadge');
+      if (el) el.textContent = text;
       if (!badge) return;
+      badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border';
       if (mode === 'syncing') {
-        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30';
+        badge.classList.add('bg-amber-500/20', 'text-amber-200', 'border-amber-400/30');
       } else if (mode === 'offline') {
-        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30';
+        badge.classList.add('bg-slate-500/25', 'text-slate-200', 'border-slate-400/30');
       } else {
-        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+        badge.classList.add('bg-emerald-500/20', 'text-emerald-200', 'border-emerald-400/30');
       }
     }
 
     function scheduleCloudSave() {
       if (isApplyingCloudUpdate) return;
-      clearTimeout(cloudSyncTimer);
-      updateCloudSyncBadge('جاري المزامنة السحابية...', 'syncing');
+      updateSyncBadge('جاري المزامنة السحابية...', 'syncing');
+      if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(async () => {
         try {
-          await cloudBridge.save({
-            year: appState.year,
-            month: appState.month,
-            activeStage: appState.activeStage,
-            lockedMonths: appState.lockedMonths || {},
-            lastSavedAt: appState.lastSavedAt,
-            updatedAtIso: new Date().toISOString(),
-            master: appState.master,
-            schedulesJson: JSON.stringify(appState.schedules)
-          });
-          updateCloudSyncBadge('متصل ومزامن سحابياً', 'active');
+          await cloudBridge.save(appState);
+          updateSyncBadge('حفظ تلقائي + سحابي نشط', 'ok');
         } catch (err) {
-          console.error('Cloud save failed:', err);
-          updateCloudSyncBadge('محفوظ محلياً (تعذرت المزامنة)', 'offline');
+          updateSyncBadge('محفوظ محلياً (بانتظار السحابة)', 'offline');
         }
-      }, 650);
+      }, 350);
     }
 
-    function saveState() {
-      try {
-        appState.lastSavedAt = new Date().toLocaleTimeString('ar-EG', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit'
-        });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        updateLastSavedLabel();
-        scheduleCloudSave();
-      } catch (err) {
-        console.error('Failed saving state:', err);
-      }
-    }
-
-    function mergeDefaultSupervisorCodes(masterObj) {
-      const defaults = createDefaultMasterData();
-      const mapDefaults = list => {
-        const byId = new Map(list.map(s => [s.id, s.code]));
-        const byName = new Map(list.map(s => [s.name.replace(/\s+/g, ''), s.code]));
-        return { byId, byName };
-      };
-      const pMap = mapDefaults(defaults.primarySupervisors);
-      const sMap = mapDefaults(defaults.prepSupervisors);
-
-      const enrichedPrimary = (masterObj.primarySupervisors || defaults.primarySupervisors).map((sup, idx) => {
-        const cleanName = (sup.name || '').replace(/\s+/g, '');
-        const fallbackCode = pMap.byId.get(sup.id) || pMap.byName.get(cleanName) || '';
-        const resolvedCode = (sup.code && String(sup.code).trim()) ? String(sup.code).trim() : fallbackCode;
-        const resolvedPass = (sup.password && String(sup.password).trim())
-          ? String(sup.password).trim()
-          : (resolvedCode || `100${idx + 1}`);
-        return { ...sup, code: resolvedCode, password: resolvedPass };
+    function saveState(skipCloud = false) {
+      appState.lastSavedAt = new Date().toLocaleTimeString('ar-EG', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
       });
-
-      const enrichedPrep = (masterObj.prepSupervisors || defaults.prepSupervisors).map((sup, idx) => {
-        const cleanName = (sup.name || '').replace(/\s+/g, '');
-        const fallbackCode = sMap.byId.get(sup.id) || sMap.byName.get(cleanName) || '';
-        const resolvedCode = (sup.code && String(sup.code).trim()) ? String(sup.code).trim() : fallbackCode;
-        const resolvedPass = (sup.password && String(sup.password).trim())
-          ? String(sup.password).trim()
-          : (resolvedCode || `200${idx + 1}`);
-        return { ...sup, code: resolvedCode, password: resolvedPass };
-      });
-
-      const hasSeparateSecondary = Array.isArray(masterObj.secondarySchools);
-      const rawPrepSchools = Array.isArray(masterObj.prepSchools) ? masterObj.prepSchools : defaults.prepSchools;
-      const resolvedPrepSchools = hasSeparateSecondary
-        ? rawPrepSchools
-        : rawPrepSchools.filter(sc => !isSecondarySchoolName(sc));
-      const resolvedSecondarySchools = hasSeparateSecondary
-        ? masterObj.secondarySchools
-        : rawPrepSchools.filter(sc => isSecondarySchoolName(sc));
-
-      return {
-        ...defaults,
-        ...masterObj,
-        adminPassword: (masterObj.adminPassword && String(masterObj.adminPassword).trim())
-          ? String(masterObj.adminPassword).trim()
-          : 'admin123',
-        primarySupervisors: enrichedPrimary,
-        prepSupervisors: enrichedPrep,
-        prepSchools: resolvedPrepSchools,
-        secondarySchools: resolvedSecondarySchools
-      };
-    }
-
-    function applyRemoteCloudState(remoteData) {
-      if (!remoteData || isApplyingCloudUpdate) return;
       try {
-        isApplyingCloudUpdate = true;
-        const parsedSchedules = remoteData.schedulesJson
-          ? JSON.parse(remoteData.schedulesJson)
-          : remoteData.schedules;
-
-        if (!parsedSchedules && !remoteData.master) {
-          isApplyingCloudUpdate = false;
-          return;
-        }
-
-        appState = {
-          ...createInitialState(),
-          year: Number(remoteData.year) || appState.year,
-          month: Number(remoteData.month) || appState.month,
-          activeStage: remoteData.activeStage || appState.activeStage,
-          lockedMonths: remoteData.lockedMonths || appState.lockedMonths || {},
-          lastSavedAt: remoteData.lastSavedAt || new Date().toLocaleTimeString('ar-EG', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }),
-          master: mergeDefaultSupervisorCodes(remoteData.master || {}),
-          schedules: {
-            primary: parsedSchedules?.primary || createEmptyScheduleMap(Number(remoteData.year) || appState.year, Number(remoteData.month) || appState.month),
-            prep: parsedSchedules?.prep || createEmptyScheduleMap(Number(remoteData.year) || appState.year, Number(remoteData.month) || appState.month)
-          }
-        };
-
-        syncScheduleDatesWithMonth();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        renderUI();
-        updateCloudSyncBadge('متصل ومزامن سحابياً', 'active');
-      } catch (err) {
-        console.error('Error applying cloud state:', err);
-      } finally {
-        isApplyingCloudUpdate = false;
-      }
+      } catch (e) {}
+      const lastSavedEl = document.getElementById('lastSavedText');
+      if (lastSavedEl) lastSavedEl.textContent = `تم الحفظ تلقائياً (${appState.lastSavedAt})`;
+      if (!skipCloud) scheduleCloudSave();
     }
 
-    function loadState() {
+    function loadStateFromLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.master && parsed.schedules) {
-          appState = {
-            ...createInitialState(),
-            ...parsed,
-            lockedMonths: parsed.lockedMonths || {},
-            master: mergeDefaultSupervisorCodes(parsed.master),
-            schedules: {
-              primary: parsed.schedules.primary || createEmptyScheduleMap(parsed.year || 2027, parsed.month || 1),
-              prep: parsed.schedules.prep || createEmptyScheduleMap(parsed.year || 2027, parsed.month || 1)
-            }
-          };
-          syncScheduleDatesWithMonth();
-        }
-      } catch (err) {
-        console.error('Failed loading state:', err);
-      }
-    }
-
-    function syncScheduleDatesWithMonth() {
-      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
-      ['primary', 'prep'].forEach(stage => {
-        const current = appState.schedules[stage] || {};
-        const synced = {};
-        workdays.forEach(wd => {
-          synced[wd.iso] = current[wd.iso] || {
-            mergedBanner: null,
-            mergedType: null,
-            visits: {}
-          };
-        });
-        appState.schedules[stage] = synced;
-      });
-    }
-
-    function updateLastSavedLabel() {
-      const el = document.getElementById('lastSavedText');
-      if (el) {
-        el.textContent = `تم الحفظ تلقائياً (${appState.lastSavedAt || 'الآن'})`;
+        if (!raw) return createInitialState();
+        return normalizeState(JSON.parse(raw));
+      } catch (e) {
+        return createInitialState();
       }
     }
 
     function showBanner(msg, type = 'info') {
       const banner = document.getElementById('statusBanner');
       if (!banner) return;
-      const styles = {
-        success: 'bg-emerald-50 text-emerald-900 border-emerald-300',
-        warning: 'bg-amber-50 text-amber-900 border-amber-300',
-        error: 'bg-rose-50 text-rose-900 border-rose-300',
-        info: 'bg-sky-50 text-sky-900 border-sky-300'
-      };
-      banner.className = `rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold border shadow-sm no-print ${styles[type] || styles.info}`;
+      banner.className = 'rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold border shadow-sm no-print';
+      if (type === 'success') {
+        banner.classList.add('bg-emerald-50', 'text-emerald-900', 'border-emerald-300');
+      } else if (type === 'warning') {
+        banner.classList.add('bg-amber-50', 'text-amber-950', 'border-amber-300');
+      } else {
+        banner.classList.add('bg-sky-50', 'text-sky-900', 'border-sky-300');
+      }
       banner.textContent = msg;
       banner.classList.remove('hidden');
       clearTimeout(showBanner._timer);
       showBanner._timer = setTimeout(() => {
         banner.classList.add('hidden');
-      }, 4500);
-    }
-
-    // طباعة وضبط القياس لصفحة A4 واحدة
-    function applyA4SinglePagePrintScale() {
-      const table = document.querySelector('#scheduleSheetMount .excel-table');
-      if (!table) return;
-      table.style.zoom = '';
-      table.style.transform = '';
-      table.style.transformOrigin = '';
-
-      // أبعاد صفحة A4 بالعرض (Landscape) بالمليمتر مع الهوامش المحجوزة (~195مم ارتفاع × ~282مم عرض)
-      const maxPrintableHeightPx = 710;
-      const maxPrintableWidthPx = 1040;
-      const rect = table.getBoundingClientRect();
-      if (!rect.height || !rect.width) return;
-
-      const scaleH = maxPrintableHeightPx / rect.height;
-      const scaleW = maxPrintableWidthPx / rect.width;
-      const optimalScale = Math.min(1, scaleH, scaleW);
-
-      if (optimalScale < 1) {
-        table.style.zoom = optimalScale.toFixed(3);
-      }
-    }
-
-    function resetA4PrintScale() {
-      const table = document.querySelector('#scheduleSheetMount .excel-table');
-      if (!table) return;
-      table.style.zoom = '';
-      table.style.transform = '';
-      table.style.transformOrigin = '';
-    }
-
-    function printSinglePageA4() {
-      applyA4SinglePagePrintScale();
-      setTimeout(() => {
-        window.print();
-      }, 80);
-    }
-
-    window.addEventListener('beforeprint', applyA4SinglePagePrintScale);
-    window.addEventListener('afterprint', resetA4PrintScale);
-
-    // إدارة تسجيل الدخول والصلاحيات
-    function openLoginModal() {
-      const sel = document.getElementById('loginSupervisorSelect');
-      const pList = appState.master.primarySupervisors || [];
-      const sList = appState.master.prepSupervisors || [];
-
-      sel.innerHTML = `
-        <optgroup label="موجهي المرحلة الابتدائية">
-          ${pList.map(s => `<option value="primary:${s.id}">${s.name} ${s.code ? `(كود ${s.code})` : ''}</option>`).join('')}
-        </optgroup>
-        <optgroup label="موجهي المرحلة الإعدادية والثانوية">
-          ${sList.map(s => `<option value="prep:${s.id}">${s.name} ${s.code ? `(كود ${s.code})` : ''}</option>`).join('')}
-        </optgroup>
-      `;
-
-      if (currentAuthSession.role === 'supervisor' && currentAuthSession.stage && currentAuthSession.supervisorId) {
-        sel.value = `${currentAuthSession.stage}:${currentAuthSession.supervisorId}`;
-      }
-
-      document.getElementById('loginPasswordInput').value = '';
-      document.getElementById('loginErrorMsg').classList.add('hidden');
-      switchLoginAccountType('supervisor');
-      document.getElementById('loginModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('loginPasswordInput').focus(), 60);
-    }
-
-    function closeLoginModal() {
-      document.getElementById('loginModal').classList.add('hidden');
-    }
-
-    function switchLoginAccountType(type) {
-      loginAccountType = type;
-      const supBtn = document.getElementById('loginTypeSupervisorBtn');
-      const admBtn = document.getElementById('loginTypeAdminBtn');
-      const supBox = document.getElementById('loginSupervisorSelectBox');
-      const admBox = document.getElementById('loginAdminNoteBox');
-      document.getElementById('loginErrorMsg').classList.add('hidden');
-
-      if (type === 'admin') {
-        admBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm bg-amber-400 text-navy-950 shadow-xs transition';
-        supBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm text-slate-700 hover:bg-white transition';
-        supBox.classList.add('hidden');
-        admBox.classList.remove('hidden');
-      } else {
-        supBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm bg-navy-900 text-white shadow-xs transition';
-        admBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm text-slate-700 hover:bg-white transition';
-        supBox.classList.remove('hidden');
-        admBox.classList.add('hidden');
-      }
-      document.getElementById('loginPasswordInput').value = '';
-      document.getElementById('loginPasswordInput').focus();
-    }
-
-    function submitLoginForm() {
-      const pass = (document.getElementById('loginPasswordInput').value || '').trim();
-      const errEl = document.getElementById('loginErrorMsg');
-
-      if (!pass) {
-        errEl.textContent = 'يرجى إدخال كلمة المرور أولاً.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      if (loginAccountType === 'admin') {
-        const adminPass = appState.master.adminPassword || 'admin123';
-        if (pass !== adminPass) {
-          errEl.textContent = 'كلمة مرور الأدمن غير صحيحة.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        currentAuthSession = {
-          role: 'admin',
-          supervisorId: null,
-          stage: null,
-          name: 'الأدمن (الموجه الأول)'
-        };
-        saveAuthSession();
-        closeLoginModal();
-        renderUI();
-        showBanner('تم تسجيل الدخول بحساب الأدمن (الموجه الأول) بكافة الصلاحيات.', 'success');
-        return;
-      }
-
-      const selectedVal = document.getElementById('loginSupervisorSelect').value || '';
-      const [stage, supId] = selectedVal.split(':');
-      const list = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
-      const sup = list.find(s => s.id === supId);
-      if (!sup) {
-        errEl.textContent = 'يرجى اختيار اسم الموجه.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      const expectedPass = (sup.password && String(sup.password).trim()) || (sup.code && String(sup.code).trim()) || '';
-      if (pass !== expectedPass) {
-        errEl.textContent = 'كلمة المرور غير صحيحة لهذا الموجه.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      currentAuthSession = {
-        role: 'supervisor',
-        supervisorId: sup.id,
-        stage,
-        name: sup.name
-      };
-      appState.activeStage = stage;
-      saveAuthSession();
-      closeLoginModal();
-      renderUI();
-      showBanner(`مرحباً ${sup.name} — يمكنك الآن التعديل في عمودك وخلاياك فقط.`, 'success');
-    }
-
-    function logoutCurrentUser() {
-      currentAuthSession = {
-        role: 'guest',
-        supervisorId: null,
-        stage: null,
-        name: 'زائر (وضع العرض)'
-      };
-      saveAuthSession();
-      renderUI();
-      showBanner('تم تسجيل الخروج والعودة لوضع العرض فقط.', 'info');
-    }
-
-    function openChangePasswordModal() {
-      if (currentAuthSession.role === 'guest') return;
-      document.getElementById('changePassUserSubtitle').textContent = `الحساب الحالي: ${currentAuthSession.name}`;
-      document.getElementById('currentPassInput').value = '';
-      document.getElementById('newPassInput').value = '';
-      document.getElementById('confirmNewPassInput').value = '';
-      document.getElementById('changePassErrorMsg').classList.add('hidden');
-      document.getElementById('changePasswordModal').classList.remove('hidden');
-    }
-
-    function closeChangePasswordModal() {
-      document.getElementById('changePasswordModal').classList.add('hidden');
-    }
-
-    function submitChangePasswordForm() {
-      const cur = (document.getElementById('currentPassInput').value || '').trim();
-      const nw = (document.getElementById('newPassInput').value || '').trim();
-      const cnf = (document.getElementById('confirmNewPassInput').value || '').trim();
-      const errEl = document.getElementById('changePassErrorMsg');
-
-      if (!cur || !nw || !cnf) {
-        errEl.textContent = 'يرجى ملء جميع حقول كلمة المرور.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      if (nw !== cnf) {
-        errEl.textContent = 'كلمة المرور الجديدة وتأكيدها غير متطابقتين.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      if (currentAuthSession.role === 'admin') {
-        if (cur !== (appState.master.adminPassword || 'admin123')) {
-          errEl.textContent = 'كلمة المرور الحالية للأدمن غير صحيحة.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        appState.master.adminPassword = nw;
-      } else if (currentAuthSession.role === 'supervisor') {
-        const list = currentAuthSession.stage === 'primary'
-          ? appState.master.primarySupervisors
-          : appState.master.prepSupervisors;
-        const sup = list.find(s => s.id === currentAuthSession.supervisorId);
-        if (!sup || cur !== (sup.password || sup.code)) {
-          errEl.textContent = 'كلمة المرور الحالية غير صحيحة.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        sup.password = nw;
-      }
-
-      saveState();
-      closeChangePasswordModal();
-      showBanner('تم تحديث كلمة المرور بنجاح وحفظها.', 'success');
-    }
-
-    function toggleMonthLock() {
-      if (!isAdminUser()) {
-        showBanner('هذه الصلاحية متاحة لحساب الأدمن فقط.', 'error');
-        return;
-      }
-      const key = getCurrentMonthKey();
-      if (!appState.lockedMonths) appState.lockedMonths = {};
-      const nextState = !appState.lockedMonths[key];
-      appState.lockedMonths[key] = nextState;
-      saveState();
-      renderUI();
-      showBanner(
-        nextState
-          ? `تم اعتماد وإغلاق شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} — لا يمكن للموجهين التعديل الآن.`
-          : `تم فك قفل شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} — السماح للموجهين بالتعديل.`,
-        nextState ? 'warning' : 'success'
-      );
+      }, 5000);
     }
 
     function toggleInstructions() {
@@ -1491,509 +1237,576 @@
       }
     }
 
-    function handleMonthYearChange() {
-      const monthVal = parseInt(document.getElementById('monthSelect').value, 10) || 1;
-      const yearVal = parseInt(document.getElementById('yearInput').value, 10) || 2027;
-      appState.month = monthVal;
-      appState.year = yearVal;
-      syncScheduleDatesWithMonth();
-      saveState();
-      renderUI();
-      showBanner(`تم تحديث أيام العمل لشهر ${ARABIC_MONTHS[monthVal]} ${yearVal} م مع استبعاد الجمعة والسبت.`, 'info');
+    function createEmblemDataUrl() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 240;
+        canvas.height = 240;
+        const ctx = canvas.getContext('2d');
+        const cx = 120;
+        const cy = 120;
+        const r = 112;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbf7e8';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#14365d';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 9, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#c89b2b';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 14, Math.PI * 0.14, Math.PI * 0.86);
+        ctx.fillStyle = '#39a0d8';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 14, Math.PI * 0.86, Math.PI * 0.14);
+        ctx.fillStyle = '#fcf9ef';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(cx - 86, cy + 16);
+        ctx.quadraticCurveTo(cx - 28, cy + 4, cx + 18, cy + 20);
+        ctx.quadraticCurveTo(cx + 56, cy + 32, cx + 88, cy + 14);
+        ctx.lineTo(cx + 84, cy + 42);
+        ctx.quadraticCurveTo(cx + 36, cy + 56, cx - 12, cy + 40);
+        ctx.quadraticCurveTo(cx - 52, cy + 28, cx - 84, cy + 44);
+        ctx.closePath();
+        ctx.fillStyle = '#2489c8';
+        ctx.fill();
+
+        ctx.fillStyle = '#e7b434';
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, cy + 4);
+        ctx.lineTo(cx - 8, cy - 28);
+        ctx.lineTo(cx + 6, cy + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1b6ca8';
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, cy + 8);
+        ctx.lineTo(cx + 16, cy - 36);
+        ctx.lineTo(cx + 36, cy + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+        return canvas.toDataURL('image/png');
+      } catch (e) {
+        return '';
+      }
     }
 
-    function switchStage(stage) {
-      appState.activeStage = stage;
-      saveState();
-      renderUI();
+    let cachedEmblemUrl = '';
+    function getEmblemDataUrl() {
+      if (!cachedEmblemUrl) {
+        cachedEmblemUrl = createEmblemDataUrl();
+      }
+      return cachedEmblemUrl;
     }
 
-    function applyJanuaryOfficialHolidays() {
-      if (!isAdminUser()) {
-        showBanner('تطبيق الإجازات المدمجة متاح لحساب الأدمن فقط.', 'error');
+    function applyEmblemAndPwaAssets() {
+      const emblemUrl = getEmblemDataUrl();
+      const headerImg = document.getElementById('headerEmblemImg');
+      if (headerImg && emblemUrl) headerImg.src = emblemUrl;
+
+      const appleIcon = document.getElementById('appleTouchIconLink');
+      if (appleIcon && emblemUrl) appleIcon.href = emblemUrl;
+
+      const manifestLink = document.getElementById('pwaManifestLink');
+      if (manifestLink) {
+        const manifest = {
+          name: 'خط السير - توجيه الدراسات الاجتماعية بإدارة قنا التعليمية',
+          short_name: 'خط السير',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0f2542',
+          theme_color: '#0f2542',
+          dir: 'rtl',
+          lang: 'ar',
+          icons: emblemUrl ? [{ src: emblemUrl, sizes: '240x240', type: 'image/png' }] : []
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        manifestLink.href = URL.createObjectURL(blob);
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function triggerInstallPrompt() {
+      if (!deferredInstallPrompt) {
+        showBanner('يمكنك إضافة الصفحة إلى الشاشة الرئيسية من قائمة المتصفح (Add to Home Screen).', 'info');
         return;
       }
-      if (appState.month !== 1) {
-        appState.month = 1;
-        document.getElementById('monthSelect').value = '1';
-        syncScheduleDatesWithMonth();
-      }
-      const year = appState.year;
-      const jan7 = `${year}-01-07`;
-      const jan25 = `${year}-01-25`;
-
-      ['primary', 'prep'].forEach(stage => {
-        if (appState.schedules[stage][jan7]) {
-          appState.schedules[stage][jan7].mergedBanner = 'إجازة عيد الميلاد المجيد';
-          appState.schedules[stage][jan7].mergedType = 'holiday';
-          appState.schedules[stage][jan7].visits = {};
-        }
-        if (appState.schedules[stage][jan25]) {
-          appState.schedules[stage][jan25].mergedBanner = 'إجازة عيد الشرطة وثورة 25 يناير';
-          appState.schedules[stage][jan25].mergedType = 'holiday';
-          appState.schedules[stage][jan25].visits = {};
-        }
-      });
-
-      saveState();
-      renderUI();
-      showBanner(`تم تطبيق إجازة عيد الميلاد المجيد (1/7) وعيد الشرطة وثورة 25 يناير (1/25) لكلا المرحلتين.`, 'success');
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.add('hidden');
     }
 
-    function clearCurrentStageVisits() {
-      if (!isAdminUser()) {
-        showBanner('تفريغ جدول المرحلة بالكامل متاح لحساب الأدمن فقط.', 'error');
-        return;
-      }
-      const stage = appState.activeStage;
-      appState.schedules[stage] = createEmptyScheduleMap(appState.year, appState.month);
-      saveState();
-      renderUI();
-      showBanner('تم تفريغ جدول المرحلة الحالية بالكامل.', 'warning');
-    }
+    // إدارة تسجيل الدخول والصلاحيات
+    function openLoginModal(preselectStage = null, preselectSupervisorId = null) {
+      const sel = document.getElementById('loginSupervisorSelect');
+      const pList = appState.master.primarySupervisors || [];
+      const sList = appState.master.prepSupervisors || [];
 
-    function loadDecember2026Sample() {
-      if (!isAdminUser()) {
-        showBanner('تحميل النموذج متاح لحساب الأدمن فقط.', 'error');
-        return;
-      }
-      appState.year = 2026;
-      appState.month = 12;
-      syncScheduleDatesWithMonth();
-
-      const pSched = appState.schedules.primary;
-      const pData = {
-        '2026-12-01': ['الشهيد محمود جمال', 'السواحلية المشتركة', 'عمر بن عبدالعزيز', 'الصفوه الخاصه', 'دندرة م', 'الطوابية م'],
-        '2026-12-02': ['المحروسه الرسمية للغات', 'الحجيرات المشتركة', 'الراهبات', 'حاجر قنا ت س', 'النهضه', 'المستقبل'],
-        '2026-12-03': 'MERGED_MEETING',
-        '2026-12-06': ['سيدي عمر ت /س', 'ابنود تعليم اساسي', 'قنا الرسمية للغات', 'الوحده بالقناويه', 'الراشدين', 'الشهيد محمد اسماعيل خلف'],
-        '2026-12-07': ['المعني ت/س', 'النهضة تعليم أساسي بكرم عمران', 'السيد عبد الرحيم', 'اولاد سرور', 'المعبد', 'القناوي الابتدائيه'],
-        '2026-12-08': ['المعني المشتركة', 'الاشراف القبلية الجديدة', 'كامل مشابط', 'الشويخات', 'البياضية م', 'العديسية'],
-        '2026-12-09': ['المعني الجديده', 'خالد بن الوليد بكرم عمران', 'الجبلاو ت /س', 'الشهيد احمد عبد الفتاح', 'البياضية ت/س', 'محمد ابراهيم 1'],
-        '2026-12-10': ['نجع العرب بالطويرات', 'الاشراف الغربية', 'عزبة يوسف ت /س', 'ابو الحسن', 'الشبان', 'محمد ابراهيم 2'],
-        '2026-12-13': ['نجع عزالي', 'القائد المؤمن بالعسيلية', 'عزبة حامد ت /س', 'الشيخ عيسى', 'نجع منصور', 'الاشراف البحريه'],
-        '2026-12-14': ['الاداره', 'كلاحين ابنود الجديدة', 'حمدى ابو قريع', 'المخادمه م', 'الثورة', 'الفقرة'],
-        '2026-12-15': ['الدير الغربى الحديثة', 'شهداء الجزيرية', 'عمر بن الخطاب بالجبلاو', 'المخادمه ج', 'النجاريين', 'النوافلة'],
-        '2026-12-16': ['الكاثوليك الخاصه بالطويرات', 'نجع عرابى بالجبلاو', 'الصالحيه ت /س', 'الأمل بنين', 'جزيرة الطويرات', 'الاشراف الشرقيه'],
-        '2026-12-17': ['نجوع المحروسه بالحميرات', 'الشهيد ابوالفضل بالجبلاو', 'الجيل الصاعد', 'قنا الجديده', 'السلام ت/س', 'العبودى'],
-        '2026-12-20': ['عزبه بدر بالمحروسة', 'العاشر من رمضان بالإشراف الشرقية', 'الجزيرية', 'النحال م', 'الحميدات م', 'اولاد عمرو م'],
-        '2026-12-21': ['نجع الدوم الجديده', 'نجع العبودي بالإشراف الشرقيه', 'النوابعة', 'النحال ج', 'بكر الصديق ت /س', 'اولاد عمرو ج ا'],
-        '2026-12-22': ['نجع الدوم المشتركة', 'العسيلية الابتدائية الجديدة', 'فاطمة الزهراء', 'تحيا مصر ١', 'فصول الجبيل ع', 'الغوصة م'],
-        '2026-12-23': ['السلام ت /س بالمحروسة', 'الاخصاص الجديدة', 'المحروسة المشتركة', 'الالمانيه الخاصه', 'نجع الجبيل', 'الغوصة المجتمعية ا'],
-        '2026-12-24': ['الوحده الجديده بالمحروسة', 'الاشراف القبلية الرسميه', 'الشعراوي', 'نجع السيد', 'الدندراوى', 'الغوصة ج'],
-        '2026-12-27': ['الدير الشرقى المشتركة', 'الوحدة المجمعة بابنود', 'الفيصل', 'الشهيد مصطفي عباس', 'مدينة العمال', 'الصالحيه ت / س'],
-        '2026-12-28': ['الشهيد خالد رجب', 'ابنود الجديدة', 'أجيال المستقبل', 'الاداره', 'الادارة', 'الشهيد محمود سالم'],
-        '2026-12-29': ['الدير الشرقى بالجبل', 'عمر بن الخطاب بالكلاحين', 'باحثة البادية ت /س', 'أبوبكر الصديق', 'ناصر', 'المحروسة'],
-        '2026-12-30': ['الدير الغربى ت /س', 'دار السلام بكرم عمران', 'حسان بن ثابت', 'قنا المشتركه', 'الراشدين ب سلمان الفارسي', 'الدير الغربى'],
-        '2026-12-31': ['اللواء محمد عبد الفتاح', 'كرم عمران الجديدة', 'طارق بن زياد', 'السادات', 'الامل بنات', 'المالكي']
-      };
-
-      Object.entries(pData).forEach(([iso, val]) => {
-        if (!pSched[iso]) return;
-        if (val === 'MERGED_MEETING') {
-          pSched[iso].mergedBanner = 'اجتماع الموجه الأول';
-          pSched[iso].mergedType = 'meeting';
-          pSched[iso].visits = {};
-        } else {
-          appState.master.primarySupervisors.forEach((sup, idx) => {
-            if (val[idx]) {
-              pSched[iso].visits[sup.id] = { text: val[idx], kind: 'school' };
-            }
-          });
-        }
-      });
-
-      const sSched = appState.schedules.prep;
-      const sData = {
-        '2026-12-01': ['الدير الغربي ع', 'تجارة اولاد عمرو', 'التجارة بنات', 'بمدرسته', 'الاشراف الشرقيه ع', 'عزبة يوسف', 'الدير الغربي ع'],
-        '2026-12-02': ['الشهيد محمود جمال ت س', 'النور ث', 'تجارة الترامسة', 'محمود بكري ع بالمعنى', 'عمر بن الخطاب ع', 'دندرة', 'نجع عزالي ت.س'],
-        '2026-12-03': 'MERGED_MEETING',
-        '2026-12-06': ['نجع العرب ع', 'الطوابية ث', 'التحرير بنين', 'بمدرسته', 'الشهيد مصطفى عباس ت س', 'القناوية الاعدادية المشتركة', 'جيرمن سكول ث'],
-        '2026-12-07': ['المرزوقي ث', 'جزيرة الطوابية ع', 'صنايع الطويرات بنات', '', 'الشهيد محمد جمال نصاري', 'اسماعيل معتوق', 'قنا الجديدة ث'],
-        '2026-12-08': ['الاداره', 'جزيرة الطوابية ا', 'فصول نجع منصور بنات', '', 'الجبلاو الثانويه م', 'سيدي عبدالرحيم بنين', 'الدير الشرقي ع بالجبل'],
-        '2026-12-09': ['التجريبيه بالمنيره', 'الشهيد عبدالرحمن محمد سليم ا', 'الفنية بنات', 'عزبه جبريل ع', 'المخادمة ع بنات', 'الادارة', 'المحروسة ع م'],
-        '2026-12-10': ['وحده المحروسه ب ج', 'الشيخ حسن ث بالترامسه', 'الزخرفية بنين', 'عمر بن عبدالعزيز الخاصه', 'الاعداديه بنات بقنا', 'القناوية تعليم اساسي', 'باحثة البادية ت.س'],
-        '2026-12-13': ['جزيرة الطويرات ع', 'السيده زينب ث', 'تجارة الرياح م', 'بمدرسته', 'الصالحيه تعليم اساسي', 'ابنود بنين', 'ام القرى ع بالمنيرة'],
-        '2026-12-14': ['عائشه المرزوقي ت س', 'الغوصه ع', 'المكانيكية', '', 'العديسية تعليم اساسي', 'سيدي عبدالرحيم بنات', 'عبدالله القرشي ع'],
-        '2026-12-15': ['الاداره', 'النوافله ع', 'الجبلاو ت س', '', 'الشهيد عبد الله بخيت ت س', 'الامل بنين', 'جاسم ث'],
-        '2026-12-16': ['فاطمه الدويري ع', 'الحسين ا', 'المهنية بنات', 'الشهيد محمد سيد همام ع', 'أبو بكر الصديق بالجبلاو', 'الترامسة الاعدادية المشتركة', 'ابنود ث'],
-        '2026-12-17': ['المحروسه ع', 'الفقره ع', 'المهنية بنين', 'السلام ت /س', 'عمر بن الخطاب ع', 'الشيخ حسين', 'الدير الغربي ت س'],
-        '2026-12-20': ['الطويرات ع', 'الحسين ع', 'حامد سليمان', 'بمدرسته', 'جنوب قنا الاعداديه بنات', 'الاشراف الغربية', 'الشهيد محمود جمال ت س'],
-        '2026-12-21': ['ابوبكر الصديق ث', 'ابوبكر الصديق ث', 'النور', '', 'أم القرى الثانويه', 'سلمان الفارسي', 'التجريبية الرسمية للغات'],
-        '2026-12-22': ['الاداره', 'المخادمة ث', 'التجارة بنات', '', 'العسيلية ع', 'اولاد سرور', 'الشهيد خالد رجب ت س'],
-        '2026-12-23': ['الدير الغربي ت س', 'السلام ث', 'التحرير بنين', 'كرم عمران ع', 'المخادمة ع بنين', 'الطوابية', 'الادارة'],
-        '2026-12-24': ['ام المؤمنين ع بنات', 'اولاد عمرو ع', 'البياضية ت س', 'عزبه حامد ت /س', 'دندرة الثانويه', 'ابنود بنات', 'عبد الوهاب داوود ت س'],
-        '2026-12-27': ['المحروسه ث', 'فاطمه الزهراء ث', 'تجارة الرياح م', 'بمدرسته', 'المحروسه الثانويه م', 'النهضة بكرم عمران', 'عمر بن الخطاب بالمنيرة'],
-        '2026-12-28': ['الشهيد خالد رجب ت س', 'القناوية ث', 'الفنية بنات', '', 'الشهيد محمود سالم ت س', 'ابنود تعليم اساسي', 'الحجيرات الجديدة ع'],
-        '2026-12-29': ['الاداره', 'اولاد سمك ع', 'الزخرفية بنين', '', 'الجمهورية الثانويه الجديده', 'الجبيل', 'الحجيرات العروبة ب'],
-        '2026-12-30': ['المهنيه بنات', 'الثانوية بنات', 'المهنية بنات', 'زراعه الصالحيه', 'الإدارة', 'الشويخات', 'الاشراف ث'],
-        '2026-12-31': ['الامل بنات', 'الشهيد محمود عبدالراضى ا', 'المهتية بنين', 'الامل بنات', 'أبو بكر الصديق بدندرة ت س', 'شهداء الجزيرية', 'ام المؤمنين ع بنات']
-      };
-
-      Object.entries(sData).forEach(([iso, val]) => {
-        if (!sSched[iso]) return;
-        if (val === 'MERGED_MEETING') {
-          sSched[iso].mergedBanner = 'اجتماع الموجه الأول';
-          sSched[iso].mergedType = 'meeting';
-          sSched[iso].visits = {};
-        } else {
-          appState.master.prepSupervisors.forEach((sup, idx) => {
-            if (val[idx]) {
-              sSched[iso].visits[sup.id] = { text: val[idx], kind: 'school' };
-            }
-          });
-        }
-      });
-
-      saveState();
-      renderUI();
-      showBanner('تم استعادة نموذج خط سير شهر ديسمبر 2026 م.', 'info');
-    }
-
-    function getCellBadgeClass(kind) {
-      if (kind === 'holiday') return 'bg-emerald-100 text-emerald-900 font-extrabold';
-      if (kind === 'christian') return 'bg-purple-100 text-purple-900 font-extrabold';
-      if (kind === 'meeting') return 'bg-amber-100 text-amber-900 font-extrabold';
-      if (kind === 'exam') return 'bg-sky-100 text-sky-900 font-extrabold';
-      return 'text-slate-900 font-bold';
-    }
-
-    function getMergedRowClass(mergedType) {
-      if (mergedType === 'holiday') return 'holiday-row-banner';
-      if (mergedType === 'christian') return 'christian-row-banner';
-      if (mergedType === 'exam') return 'exam-row-banner';
-      return 'merged-row-banner';
-    }
-
-    function renderDesktopSchedule() {
-      const mount = document.getElementById('scheduleSheetMount');
-      if (!mount) return;
-      const stage = appState.activeStage;
-      const isPrimary = stage === 'primary';
-      const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
-      const schedule = appState.schedules[stage];
-      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
-      const monthName = ARABIC_MONTHS[appState.month];
-      const titleText = isPrimary
-        ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName}  ${appState.year} م`
-        : `خط سير السادة موجهي الدراسات الاجتماعية( المرحلة الإعدادية والثانوية) لشهر ${monthName}  ${appState.year} م`;
-
-      const totalCols = supervisors.length + 1;
-      const topLeftColspan = isPrimary ? 2 : 3;
-      const topRightColspan = Math.max(1, totalCols - topLeftColspan);
-
-      let html = `
-        <table class="excel-table">
-          <colgroup>
-            <col style="width: 112px;" />
-            ${supervisors.map(() => `<col />`).join('')}
-          </colgroup>
-          <thead>
-            <tr class="bg-slate-50 text-navy-900 font-extrabold">
-              <td colspan="${topLeftColspan}" class="text-right px-4 py-2 text-sm border-b-0">
-                <div class="flex items-center gap-2.5">
-                  <img alt="شعار الإدارة" class="emblem-badge-img w-9 h-9 border border-amber-700/40 shrink-0 js-emblem-img" />
-                  <span>${appState.master.directorate}</span>
-                </div>
-              </td>
-              <td colspan="${topRightColspan}" class="border-b-0 bg-white"></td>
-            </tr>
-            <tr class="bg-slate-50 text-navy-900 font-extrabold">
-              <td colspan="${topLeftColspan}" class="text-right px-4 py-2 text-sm">
-                <div class="flex items-center gap-2.5">
-                  <img alt="شعار التوجيه" class="emblem-badge-img w-8 h-8 border border-amber-700/40 shrink-0 js-emblem-img" />
-                  <span>${appState.master.department}</span>
-                </div>
-              </td>
-              <td colspan="${topRightColspan}" class="bg-white"></td>
-            </tr>
-            <tr class="bg-navy-900 text-white font-extrabold text-sm sm:text-base">
-              <td colspan="${totalCols}" class="py-2.5 px-3">${titleText}</td>
-            </tr>
-            <tr class="bg-sky-50 text-navy-900 font-extrabold">
-              <th rowspan="3" class="bg-sky-100 text-navy-900 font-extrabold">التاريخ</th>
-              ${supervisors.map(sup => {
-                const isOwnCol = currentAuthSession.role === 'supervisor' && currentAuthSession.stage === stage && currentAuthSession.supervisorId === sup.id;
-                return `<th class="px-2 py-2 font-extrabold ${isOwnCol ? 'bg-amber-200 text-navy-950' : ''}">${sup.name}${isOwnCol ? ' <span class="block text-[10px] text-amber-900 no-print">(عمودك)</span>' : ''}</th>`;
-              }).join('')}
-            </tr>
-            <tr class="bg-slate-100 text-slate-800 font-bold text-xs">
-              ${supervisors.map(sup => `<td class="px-2 py-1.5">${sup.role || ''}</td>`).join('')}
-            </tr>
-            <tr class="bg-amber-50/70 text-slate-900 font-extrabold text-xs">
-              ${supervisors.map(sup => `<td class="px-1.5 py-1.5 min-h-[26px]">${sup.code || ''}</td>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
+      sel.innerHTML = `
+        <optgroup label="موجهي المرحلة الابتدائية">
+          ${pList.map(s => `<option value="primary:${s.id}">${s.name} ${s.code ? `(كود ${s.code})` : ''}</option>`).join('')}
+        </optgroup>
+        <optgroup label="موجهي المرحلة الإعدادية والثانوية">
+          ${sList.map(s => `<option value="prep:${s.id}">${s.name} ${s.code ? `(كود ${s.code})` : ''}</option>`).join('')}
+        </optgroup>
       `;
 
-      workdays.forEach(wd => {
-        const dayEntry = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
-        if (dayEntry.mergedBanner) {
-          const defaultSupId = supervisors[0]?.id || '';
-          const clickableClass = isAdminUser() ? 'cursor-pointer' : 'cursor-not-allowed';
-          html += `
-            <tr>
-              <td class="font-extrabold bg-slate-50 text-navy-900 whitespace-nowrap">${wd.shortLabel}</td>
-              <td colspan="${supervisors.length}" class="${getMergedRowClass(dayEntry.mergedType)} py-2.5 px-3 ${clickableClass}" onclick="openCellModal('${stage}', '${wd.iso}', '${defaultSupId}', true)" title="${isAdminUser() ? 'انقر للتغيير أو إلغاء الدمج' : 'يوم مدمج من الموجه الأول'}">
-                ${dayEntry.mergedBanner}
-              </td>
-            </tr>
-          `;
-        } else {
-          html += `
-            <tr>
-              <td class="font-extrabold bg-slate-50 text-navy-900 whitespace-nowrap">${wd.shortLabel}</td>
-              ${supervisors.map(sup => {
-                const v = dayEntry.visits ? dayEntry.visits[sup.id] : null;
-                const valText = v ? (typeof v === 'string' ? v : v.text) : '';
-                const kind = v && typeof v === 'object' ? v.kind : 'school';
-                const allowed = canEditCell(stage, sup.id);
-                const stateClass = allowed
-                  ? (currentAuthSession.role === 'supervisor' ? 'excel-cell-hover excel-cell-own' : 'excel-cell-hover')
-                  : 'excel-cell-locked';
-                return `
-                  <td class="${stateClass} ${valText ? getCellBadgeClass(kind) : 'text-slate-400'}" onclick="openCellModal('${stage}', '${wd.iso}', '${sup.id}')">
-                    ${valText || '—'}
-                  </td>
-                `;
-              }).join('')}
-            </tr>
-          `;
-        }
-      });
+      switchLoginAccountType('supervisor');
 
-      const signLeftSpan = isPrimary ? 2 : 3;
-      const signRightSpan = Math.min(2, Math.max(1, totalCols - signLeftSpan));
-      const signMiddleSpan = Math.max(0, totalCols - signLeftSpan - signRightSpan);
-      html += `
-            <tr class="bg-slate-50 font-extrabold text-navy-900">
-              <td colspan="${signLeftSpan}" class="py-4 text-center whitespace-nowrap">الموجه الاول</td>
-              ${signMiddleSpan > 0 ? `<td colspan="${signMiddleSpan}" class="bg-white border-x-0"></td>` : ''}
-              <td colspan="${signRightSpan}" class="py-4 px-3 text-center whitespace-nowrap">يعتمد مدير عام الادارة</td>
-            </tr>
-          </tbody>
-        </table>
-      `;
-
-      mount.innerHTML = html;
-      applyEmblemToDomImages();
-    }
-
-    function renderMobileSequential() {
-      const container = document.getElementById('mobileSequentialContainer');
-      if (!container) return;
-      const stage = appState.activeStage;
-      const supervisors = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
-      const schedule = appState.schedules[stage];
-      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
-
-      if (!workdays.length) {
-        container.innerHTML = '<div class="text-center text-slate-500 py-6 text-sm font-bold">لا توجد أيام عمل في الشهر المحدد.</div>';
-        return;
+      if (preselectStage && preselectSupervisorId) {
+        sel.value = `${preselectStage}:${preselectSupervisorId}`;
+      } else if (currentAuthSession.role === 'supervisor' && currentAuthSession.stage && currentAuthSession.supervisorId) {
+        sel.value = `${currentAuthSession.stage}:${currentAuthSession.supervisorId}`;
       }
 
-      container.innerHTML = supervisors.map(sup => {
-        const allowed = canEditCell(stage, sup.id);
-        const isOwnSup = currentAuthSession.role === 'supervisor' && currentAuthSession.stage === stage && currentAuthSession.supervisorId === sup.id;
-
-        let lastFilledIdx = -1;
-        workdays.forEach((wd, idx) => {
-          const entry = schedule[wd.iso];
-          if (!entry) return;
-          const v = entry.visits ? entry.visits[sup.id] : null;
-          const txt = v ? (typeof v === 'string' ? v : v.text) : '';
-          if (entry.mergedBanner || (txt && txt.trim())) {
-            lastFilledIdx = idx;
-          }
-        });
-
-        const visibleCount = Math.min(workdays.length, Math.max(1, lastFilledIdx + 2));
-        const visibleDays = workdays.slice(0, visibleCount);
-
-        return `
-          <div class="bg-white rounded-2xl border ${isOwnSup ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-200'} shadow-sm overflow-hidden">
-            <div class="px-3.5 py-2.5 ${isOwnSup ? 'bg-navy-800' : 'bg-navy-900'} text-white flex items-center justify-between">
-              <div>
-                <div class="font-extrabold text-sm flex items-center gap-1.5">
-                  <span>${sup.name}</span>
-                  ${isOwnSup ? '<span class="text-[10px] bg-amber-400 text-navy-950 px-2 py-0.5 rounded-full font-extrabold">حسابك</span>' : ''}
-                </div>
-                <div class="text-[11px] text-amber-200">${sup.role || ''}${sup.code ? ` • كود: ${sup.code}` : ''}</div>
-              </div>
-              <span class="text-[11px] font-bold bg-white/15 px-2.5 py-1 rounded-lg">
-                ${Math.max(0, lastFilledIdx + 1)} / ${workdays.length} يوم
-              </span>
-            </div>
-
-            <div class="divide-y divide-slate-100">
-              ${visibleDays.map((wd, idx) => {
-                const entry = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
-                const isMerged = Boolean(entry.mergedBanner);
-                const visitObj = entry.visits ? entry.visits[sup.id] : null;
-                const cellText = isMerged
-                  ? entry.mergedBanner
-                  : (visitObj ? (typeof visitObj === 'string' ? visitObj : visitObj.text) : '');
-                const kind = isMerged ? (entry.mergedType || 'meeting') : (visitObj && typeof visitObj === 'object' ? visitObj.kind : 'school');
-                const isNextOpenSlot = idx === visibleDays.length - 1 && !cellText && allowed;
-
-                return `
-                  <div class="p-3 flex items-center justify-between gap-2 ${isNextOpenSlot ? 'bg-sky-50/70' : 'bg-white'}">
-                    <div class="shrink-0">
-                      <span class="inline-block text-xs font-extrabold text-navy-900 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
-                        ${wd.shortLabel}
-                      </span>
-                      ${isNextOpenSlot ? '<span class="block text-[10px] font-bold text-sky-700 mt-0.5">اليوم التالي (متاح للتسجيل)</span>' : ''}
-                    </div>
-
-                    <button type="button" onclick="openCellModal('${stage}', '${wd.iso}', '${sup.id}')" class="flex-1 text-right px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-between gap-2 ${cellText ? `${getCellBadgeClass(kind)} border-slate-300` : (allowed ? 'bg-slate-50 hover:bg-sky-50 text-slate-500 border-dashed border-slate-300' : 'bg-slate-100 text-slate-400 border-slate-200')}">
-                      <span class="truncate">${cellText || (allowed ? 'اختر مدرسة أو مناسبة...' : 'غير مسجل (للعرض فقط)')}</span>
-                      <span class="text-[11px] opacity-75 shrink-0">${allowed ? '✎' : '🔒'}</span>
-                    </button>
-
-                    ${cellText && !isMerged && allowed ? `
-                      <button type="button" onclick="quickClearMobileCell('${stage}', '${wd.iso}', '${sup.id}')" title="تفريغ الخلية" class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs flex items-center justify-center shrink-0">
-                        ✕
-                      </button>
-                    ` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
+      document.getElementById('loginPasswordInput').value = '';
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+      document.getElementById('loginModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('loginPasswordInput').focus(), 60);
     }
 
-    function quickClearMobileCell(stage, dateIso, supervisorId) {
-      if (!canEditCell(stage, supervisorId)) {
-        showBanner('غير مصرح لك بتعديل أو تفريغ خلايا موجه آخر.', 'error');
-        return;
-      }
-      const dayEntry = appState.schedules[stage]?.[dateIso];
-      if (!dayEntry || !dayEntry.visits) return;
-      delete dayEntry.visits[supervisorId];
-      saveState();
-      renderUI();
-      showBanner('تم تفريغ الخلية وحفظ التغيير تلقائياً.', 'info');
+    function closeLoginModal() {
+      pendingCellAfterLogin = null;
+      document.getElementById('loginModal').classList.add('hidden');
     }
 
-    function clearMergedRow(stage, dateIso) {
-      if (!isAdminUser()) {
-        showBanner('إلغاء دمج اليوم متاح لحساب الأدمن فقط.', 'error');
-        return;
-      }
-      const dayEntry = appState.schedules[stage]?.[dateIso];
-      if (!dayEntry) return;
-      dayEntry.mergedBanner = null;
-      dayEntry.mergedType = null;
-      saveState();
-      renderUI();
-      showBanner('تم إلغاء دمج اليوم وإعادة الخانات الفردية.', 'info');
-    }
+    function switchLoginAccountType(type) {
+      loginAccountType = type === 'admin' ? 'admin' : 'supervisor';
+      const supBtn = document.getElementById('loginTypeSupervisorBtn');
+      const admBtn = document.getElementById('loginTypeAdminBtn');
+      const supBox = document.getElementById('loginSupervisorSelectBox');
+      const admNote = document.getElementById('loginAdminNoteBox');
 
-    function toggleUnmergeConfirmStep(showConfirm) {
-      const panel = document.getElementById('modalUnmergeConfirmPanel');
-      if (!panel) return;
-      if (showConfirm) {
-        panel.classList.remove('hidden');
+      if (loginAccountType === 'admin') {
+        admBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm bg-navy-900 text-white shadow-xs transition';
+        supBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm text-slate-700 hover:bg-white transition';
+        supBox.classList.add('hidden');
+        admNote.classList.remove('hidden');
       } else {
-        panel.classList.add('hidden');
+        supBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm bg-navy-900 text-white shadow-xs transition';
+        admBtn.className = 'py-2 rounded-lg font-extrabold text-xs sm:text-sm text-slate-700 hover:bg-white transition';
+        supBox.classList.remove('hidden');
+        admNote.classList.add('hidden');
+      }
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+    }
+
+    function submitLoginForm() {
+      const password = document.getElementById('loginPasswordInput').value || '';
+      const errEl = document.getElementById('loginErrorMsg');
+      errEl.classList.add('hidden');
+
+      if (loginAccountType === 'admin') {
+        const expectedAdminPass = String(appState.master.adminPassword || 'admin123');
+        if (password !== expectedAdminPass) {
+          errEl.textContent = 'كلمة مرور حساب الأدمن غير صحيحة.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        currentAuthSession = {
+          role: 'admin',
+          supervisorId: null,
+          stage: null,
+          name: 'الأدمن (الموجه الأول)'
+        };
+        saveAuthSession();
+        const pending = pendingCellAfterLogin;
+        closeLoginModal();
+        renderUI();
+        showBanner('تم تسجيل الدخول بحساب الأدمن (الموجه الأول) بكافة الصلاحيات.', 'success');
+        if (pending) {
+          openCellModal(pending.stage, pending.dateIso, pending.supervisorId, pending.openedFromMerged);
+        }
+        return;
+      }
+
+      const selectedVal = document.getElementById('loginSupervisorSelect').value || '';
+      const [stage, supId] = selectedVal.split(':');
+      const list = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+      const sup = (list || []).find(s => s.id === supId);
+      if (!sup) {
+        errEl.textContent = 'يرجى اختيار اسم موجه صحيح.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const expectedSupPass = String(sup.password || sup.code || '');
+      if (!password || password !== expectedSupPass) {
+        errEl.textContent = `كلمة المرور غير صحيحة للموجه (${sup.name}). الافتراضية هي رقم البصمة.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      currentAuthSession = {
+        role: 'supervisor',
+        supervisorId: sup.id,
+        stage,
+        name: sup.name
+      };
+      appState.activeStage = stage;
+      saveAuthSession();
+      const pending = pendingCellAfterLogin;
+      closeLoginModal();
+      renderUI();
+      showBanner(`مرحباً ${sup.name} — يمكنك الآن التعديل في عمودك وخلاياك فقط.`, 'success');
+      if (pending && pending.stage === stage && pending.supervisorId === sup.id && !pending.openedFromMerged) {
+        openCellModal(pending.stage, pending.dateIso, pending.supervisorId, false);
       }
     }
 
-    function confirmUnmergeFromModal() {
-      const { stage, dateIso } = modalContext;
-      clearMergedRow(stage, dateIso);
-      closeCellModal();
+    function logoutCurrentUser() {
+      currentAuthSession = {
+        role: 'guest',
+        supervisorId: null,
+        stage: null,
+        name: 'زائر (وضع العرض)'
+      };
+      saveAuthSession();
+      renderUI();
+      showBanner('تم تسجيل الخروج والعودة إلى وضع العرض.', 'info');
     }
 
-    function updateAuthUIControls() {
-      const badge = document.getElementById('authUserBadge');
-      const loginBtn = document.getElementById('openLoginBtn');
-      const logoutBtn = document.getElementById('logoutBtn');
-      const changePassBtn = document.getElementById('changeMyPasswordBtn');
-      const lockBtn = document.getElementById('adminMonthLockBtn');
-      const lockBadge = document.getElementById('monthLockStatusBadge');
-      const headerMasterBtn = document.getElementById('headerMasterBtn');
-      const secondaryMasterBtn = document.getElementById('secondaryMasterBtn');
-      const adminTools = document.getElementById('adminQuickToolsGroup');
-      const previewHint = document.getElementById('previewStageHint');
+    function openChangePasswordModal() {
+      if (currentAuthSession.role === 'guest') {
+        openLoginModal();
+        return;
+      }
+      document.getElementById('changePassUserSubtitle').textContent = `الحساب الحالي: ${currentAuthSession.name}`;
+      document.getElementById('currentPassInput').value = '';
+      document.getElementById('newPassInput').value = '';
+      document.getElementById('confirmNewPassInput').value = '';
+      document.getElementById('changePassErrorMsg').classList.add('hidden');
+      document.getElementById('changePasswordModal').classList.remove('hidden');
+    }
 
-      const locked = isCurrentMonthLocked();
-      if (lockBadge) {
-        if (locked) lockBadge.classList.remove('hidden');
-        else lockBadge.classList.add('hidden');
+    function closeChangePasswordModal() {
+      document.getElementById('changePasswordModal').classList.add('hidden');
+    }
+
+    function submitChangePasswordForm() {
+      const curPass = document.getElementById('currentPassInput').value || '';
+      const newPass = (document.getElementById('newPassInput').value || '').trim();
+      const confirmPass = (document.getElementById('confirmNewPassInput').value || '').trim();
+      const errEl = document.getElementById('changePassErrorMsg');
+      errEl.classList.add('hidden');
+
+      if (!newPass || newPass.length < 2) {
+        errEl.textContent = 'يرجى إدخال كلمة مرور جديدة صالحة.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        errEl.textContent = 'كلمة المرور الجديدة وتأكيدها غير متطابقين.';
+        errEl.classList.remove('hidden');
+        return;
       }
 
       if (currentAuthSession.role === 'admin') {
-        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400 text-amber-200 text-xs font-extrabold';
-        badge.innerHTML = `<span>🛡️</span><span>مرحباً: ${currentAuthSession.name} (صلاحيات كاملة)</span>`;
-        loginBtn.classList.add('hidden');
-        logoutBtn.classList.remove('hidden');
-        changePassBtn.classList.remove('hidden');
-        lockBtn.classList.remove('hidden');
-        if (locked) {
-          lockBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-emerald-500/25 border-emerald-400 text-emerald-100 hover:bg-emerald-500/35';
-          lockBtn.textContent = '🔓 فك إغلاق الشهر';
-        } else {
-          lockBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-rose-500/25 border-rose-400 text-rose-100 hover:bg-rose-500/35';
-          lockBtn.textContent = '🔒 اعتماد وإغلاق الشهر';
+        const expectedAdmin = String(appState.master.adminPassword || 'admin123');
+        if (curPass !== expectedAdmin) {
+          errEl.textContent = 'كلمة المرور الحالية للأدمن غير صحيحة.';
+          errEl.classList.remove('hidden');
+          return;
         }
-        headerMasterBtn.classList.remove('hidden');
-        secondaryMasterBtn.classList.remove('hidden');
-        adminTools.classList.remove('hidden');
-        if (previewHint) previewHint.textContent = 'وضع الأدمن: يمكنك التعديل في جميع الخلايا ودمج الأيام وإدارة كلمات المرور';
-      } else if (currentAuthSession.role === 'supervisor') {
-        const stageLabel = currentAuthSession.stage === 'primary' ? 'الابتدائي' : 'الإعدادي والثانوي';
-        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400 text-sky-100 text-xs font-extrabold';
-        badge.innerHTML = `<span>👤</span><span>${currentAuthSession.name} (${stageLabel} — عمودك فقط)</span>`;
-        loginBtn.classList.add('hidden');
-        logoutBtn.classList.remove('hidden');
-        changePassBtn.classList.remove('hidden');
-        lockBtn.classList.add('hidden');
-        headerMasterBtn.classList.add('hidden');
-        secondaryMasterBtn.classList.add('hidden');
-        adminTools.classList.add('hidden');
-        if (previewHint) {
-          previewHint.textContent = locked
-            ? 'هذا الشهر معتمد ومغلق من قبل الموجه الأول (للقراءة فقط)'
-            : 'يمكنك النقر على خلايا عمودك المظللة لتسجيل أو تعديل خط سيرك';
+        appState.master.adminPassword = newPass;
+        saveState();
+        closeChangePasswordModal();
+        showBanner('تم تغيير كلمة مرور حساب الأدمن بنجاح.', 'success');
+        return;
+      }
+
+      if (currentAuthSession.role === 'supervisor') {
+        const list = currentAuthSession.stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+        const sup = (list || []).find(s => s.id === currentAuthSession.supervisorId);
+        const expectedSup = sup ? String(sup.password || sup.code || '') : '';
+        if (!sup || curPass !== expectedSup) {
+          errEl.textContent = 'كلمة المرور الحالية غير صحيحة.';
+          errEl.classList.remove('hidden');
+          return;
         }
-      } else {
-        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-slate-200 text-xs font-extrabold';
-        badge.innerHTML = `<span>👁️</span><span>وضع العرض فقط (سجّل الدخول للتعديل)</span>`;
-        loginBtn.classList.remove('hidden');
-        logoutBtn.classList.add('hidden');
-        changePassBtn.classList.add('hidden');
-        lockBtn.classList.add('hidden');
-        headerMasterBtn.classList.add('hidden');
-        secondaryMasterBtn.classList.add('hidden');
-        adminTools.classList.add('hidden');
-        if (previewHint) previewHint.textContent = 'اضغط على زر «تسجيل الدخول» في الأعلى لاختيار حسابك وبدء التسجيل';
+        sup.password = newPass;
+        saveState();
+        closeChangePasswordModal();
+        showBanner('تم تغيير كلمة المرور الخاصة بك بنجاح.', 'success');
       }
     }
 
-    function renderUI() {
-      const isPrimary = appState.activeStage === 'primary';
-      const directorateEl = document.getElementById('headerDirectorate');
-      const departmentEl = document.getElementById('headerDepartment');
-      const monthSelectEl = document.getElementById('monthSelect');
-      const yearInputEl = document.getElementById('yearInput');
-      const summaryBadgeEl = document.getElementById('workdaysSummaryBadge');
-      const previewTitleEl = document.getElementById('previewStageTitle');
+    function toggleMonthLock() {
+      if (!isAdminUser()) {
+        showBanner('قفل أو فتح الشهر متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
+      const key = getCurrentMonthKey();
+      const currentlyLocked = Boolean(appState.lockedMonths && appState.lockedMonths[key]);
+      if (currentlyLocked) {
+        delete appState.lockedMonths[key];
+        saveState();
+        renderUI();
+        showBanner(`تم فتح التعديل لشهر ${ARABIC_MONTHS[appState.month]} ${appState.year} م.`, 'info');
+      } else {
+        appState.lockedMonths[key] = true;
+        saveState();
+        renderUI();
+        showBanner(`تم اعتماد وإغلاق شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} م لمنع التعديل بعد التسليم.`, 'success');
+      }
+    }
 
-      if (directorateEl) directorateEl.textContent = appState.master.directorate;
-      if (departmentEl) departmentEl.textContent = appState.master.department;
-      if (monthSelectEl) monthSelectEl.value = String(appState.month);
-      if (yearInputEl) yearInputEl.value = String(appState.year);
+    function renderAuthBar() {
+      const badge = document.getElementById('authUserBadge');
+      const lockBadge = document.getElementById('monthLockStatusBadge');
+      const lockBtn = document.getElementById('adminMonthLockBtn');
+      const changePassBtn = document.getElementById('changeMyPasswordBtn');
+      const loginBtn = document.getElementById('openLoginBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const adminTools = document.getElementById('adminQuickToolsGroup');
+      const headerMasterBtn = document.getElementById('headerMasterBtn');
+      const secondaryMasterBtn = document.getElementById('secondaryMasterBtn');
 
-      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
-      if (summaryBadgeEl) {
-        summaryBadgeEl.textContent =
-          `شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} • ${workdays.length} يوم عمل (بدون الجمعة والسبت)`;
+      const locked = isMonthLocked();
+      if (lockBadge) {
+        lockBadge.classList.toggle('hidden', !locked);
       }
 
+      if (isAdminUser()) {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-extrabold';
+        badge.innerHTML = `<span>🛡️</span><span>مسجل كأدمن (الموجه الأول) — كافة الصلاحيات مفعلة</span>`;
+        lockBtn.classList.remove('hidden');
+        lockBtn.className = locked
+          ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-rose-500/30 hover:bg-rose-500/40 text-rose-100 border-rose-300/50'
+          : 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border-emerald-300/40';
+        lockBtn.textContent = locked ? '🔓 فك قفل الشهر' : '🔒 اعتماد وإغلاق الشهر';
+        changePassBtn.classList.remove('hidden');
+        loginBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        if (adminTools) adminTools.classList.remove('hidden');
+        if (headerMasterBtn) headerMasterBtn.classList.remove('hidden');
+        if (secondaryMasterBtn) secondaryMasterBtn.classList.remove('hidden');
+      } else if (currentAuthSession.role === 'supervisor') {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-extrabold';
+        badge.innerHTML = `<span>👤</span><span>الموجه: ${currentAuthSession.name} (صلاحية التعديل في عمودك فقط)</span>`;
+        lockBtn.classList.add('hidden');
+        changePassBtn.classList.remove('hidden');
+        loginBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        if (adminTools) adminTools.classList.add('hidden');
+        if (headerMasterBtn) headerMasterBtn.classList.add('hidden');
+        if (secondaryMasterBtn) secondaryMasterBtn.classList.add('hidden');
+      } else {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-slate-200 text-xs font-extrabold';
+        badge.innerHTML = `<span>👁️</span><span>وضع العرض فقط (سجّل الدخول للتعديل)</span>`;
+        lockBtn.classList.add('hidden');
+        changePassBtn.classList.add('hidden');
+        loginBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        if (adminTools) adminTools.classList.add('hidden');
+        if (headerMasterBtn) headerMasterBtn.classList.add('hidden');
+        if (secondaryMasterBtn) secondaryMasterBtn.classList.add('hidden');
+      }
+    }
+
+    function switchStage(stage) {
+      appState.activeStage = stage === 'prep' ? 'prep' : 'primary';
+      saveState();
+      renderUI();
+    }
+
+    function handleMonthYearChange() {
+      const m = Number(document.getElementById('monthSelect').value) || 1;
+      const y = Number(document.getElementById('yearInput').value) || 2027;
+      appState.month = m;
+      appState.year = y;
+      appState.schedules.primary = normalizeState({ ...appState, year: y, month: m }).schedules.primary;
+      appState.schedules.prep = normalizeState({ ...appState, year: y, month: m }).schedules.prep;
+      saveState();
+      renderUI();
+    }
+
+    function getBannerCssClass(mergedType, text) {
+      const t = String(text || '');
+      if (mergedType === 'holiday' || /إجازة|عيد\s+(الفطر|الأضحى|العمال|الشرطة|تحرير|الميلاد|النيروز|القيامة|الصعود|العنصرة|البشارة|التجلي|الغطاس|الختان)|رأس السنة|ثورة|المولد النبوي|عاشوراء|رمضان|عرفات|أكتوبر/.test(t)) {
+        return 'holiday-row-banner';
+      }
+      if (mergedType === 'christian' || /صوم|أحد الشعانين|خميس العهد|الجمعة العظيمة|أحد توما|مارجرجس|الأنبا|مارمرقس|ميخائيل|العذراء|الإسراء|النصف من شعبان|ليلة القدر/.test(t)) {
+        return 'christian-row-banner';
+      }
+      if (mergedType === 'exam' || /امتحانات/.test(t)) {
+        return 'exam-row-banner';
+      }
+      return 'merged-row-banner';
+    }
+
+    function renderScheduleSheetHTML(stage, forPrint = false) {
+      const isPrimary = stage === 'primary';
+      const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+      const schedule = appState.schedules[stage] || {};
+      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
+      const monthName = ARABIC_MONTHS[appState.month] || '';
+      const totalCols = supervisors.length + 1;
+      const emblemUrl = getEmblemDataUrl();
+      const emblemImgTag = emblemUrl
+        ? `<img src="${emblemUrl}" alt="شعار" class="w-7 h-7 emblem-badge-img border border-amber-500/70 shrink-0" />`
+        : '';
+
+      const titleText = isPrimary
+        ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName} ${appState.year} م`
+        : `خط سير السادة موجهي الدراسات الاجتماعية(المرحلة الإعدادية والثانوية) لشهر ${monthName} ${appState.year} م`;
+
+      let html = `<table class="excel-table">`;
+      html += `<thead>`;
+      html += `<tr>
+        <td colspan="${totalCols}" class="bg-white font-extrabold text-navy-900 text-right px-3 py-2">
+          <div class="flex items-center gap-2">${emblemImgTag}<span>${appState.master.directorate}</span></div>
+        </td>
+      </tr>`;
+
+      html += `<tr>
+        <td colspan="${totalCols}" class="bg-white font-extrabold text-navy-900 text-right px-3 py-2">
+          <div class="flex items-center gap-2">${emblemImgTag}<span>${appState.master.department}</span></div>
+        </td>
+      </tr>`;
+
+      html += `<tr>
+        <td colspan="${totalCols}" class="bg-navy-900 text-white font-extrabold text-sm sm:text-base py-2.5">${titleText}</td>
+      </tr>`;
+
+      html += `<tr class="bg-sky-50 font-extrabold text-navy-900">
+        <th rowspan="2" class="w-28 bg-sky-100 text-navy-900">التاريخ</th>
+        ${supervisors.map(s => `<th class="font-extrabold text-navy-950">${s.name}</th>`).join('')}
+      </tr>`;
+
+      html += `<tr class="bg-sky-50/80 font-bold text-slate-800">
+        ${supervisors.map(s => `<td class="font-bold">${s.role || ''}</td>`).join('')}
+      </tr>`;
+
+      html += `<tr class="bg-slate-200 font-extrabold text-navy-950">
+        ${supervisors.map(s => `<td class="font-extrabold tracking-wide">${s.code || ''}</td>`).join('')}
+      </tr>`;
+
+      html += `</thead><tbody>`;
+
+      workdays.forEach(wd => {
+        const dayObj = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
+        if (dayObj.mergedBanner) {
+          const bannerCls = getBannerCssClass(dayObj.mergedType, dayObj.mergedBanner);
+          const clickAttr = !forPrint
+            ? `onclick="openCellModal('${stage}', '${wd.iso}', '${supervisors[0] ? supervisors[0].id : ''}', true)" title="انقر لفتح نافذة التعديل أو إلغاء الدمج"`
+            : '';
+          html += `<tr>
+            <td class="font-extrabold bg-amber-50/70 text-navy-900">${wd.shortLabel}</td>
+            <td colspan="${supervisors.length}" class="${bannerCls} ${!forPrint ? 'cursor-pointer hover:brightness-95 transition' : ''}" ${clickAttr}>
+              ${dayObj.mergedBanner}
+            </td>
+          </tr>`;
+        } else {
+          html += `<tr>
+            <td class="font-extrabold bg-white text-navy-900">${wd.shortLabel}</td>
+            ${supervisors.map(s => {
+              const val = (dayObj.visits && dayObj.visits[s.id]) || '—';
+              const isOwn = currentAuthSession.role === 'supervisor' && currentAuthSession.stage === stage && currentAuthSession.supervisorId === s.id;
+              const editable = !forPrint && canEditSupervisorCell(stage, s.id);
+              const cellCls = forPrint
+                ? 'font-bold text-slate-900'
+                : editable
+                  ? `font-bold text-slate-900 excel-cell-hover ${isOwn ? 'excel-cell-own' : ''}`
+                  : 'font-bold text-slate-600 excel-cell-locked';
+              const clickAttr = !forPrint
+                ? `onclick="openCellModal('${stage}', '${wd.iso}', '${s.id}', false)"`
+                : '';
+              return `<td class="${cellCls}" ${clickAttr}>${val}</td>`;
+            }).join('')}
+          </tr>`;
+        }
+      });
+
+      const signColsAfterFirst = Math.max(1, totalCols - 3);
+      html += `<tr class="bg-slate-50 font-extrabold text-navy-950">
+        <td colspan="2" class="pt-2.5 pb-9 align-top font-extrabold">يعتمد مدير عام الادارة</td>
+        <td colspan="${signColsAfterFirst}" class="pt-2.5 pb-9 align-top"></td>
+        <td class="pt-2.5 pb-9 align-top font-extrabold">الموجه الاول</td>
+      </tr>`;
+
+      html += `</tbody></table>`;
+      return html;
+    }
+
+    function renderMobileSequentialCards(stage) {
+      const container = document.getElementById('mobileSequentialContainer');
+      if (!container) return;
+      const supervisors = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+      const schedule = appState.schedules[stage] || {};
+      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
+
+      container.innerHTML = supervisors.map(sup => {
+        const isOwn = currentAuthSession.role === 'supervisor' && currentAuthSession.stage === stage && currentAuthSession.supervisorId === sup.id;
+        const canEditThisSup = canEditSupervisorCell(stage, sup.id);
+        const rowsHtml = workdays.map(wd => {
+          const dayObj = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
+          if (dayObj.mergedBanner) {
+            const cls = getBannerCssClass(dayObj.mergedType, dayObj.mergedBanner);
+            return `<div onclick="openCellModal('${stage}', '${wd.iso}', '${sup.id}', true)" class="px-3 py-2.5 rounded-xl border border-amber-200 flex items-center justify-between gap-2 cursor-pointer ${cls}">
+              <span class="text-xs font-extrabold">${wd.shortLabel}</span>
+              <span class="text-xs font-extrabold">${dayObj.mergedBanner}</span>
+            </div>`;
+          }
+          const val = (dayObj.visits && dayObj.visits[sup.id]) || '—';
+          const hasVal = val && val !== '—';
+          return `<div onclick="openCellModal('${stage}', '${wd.iso}', '${sup.id}', false)" class="px-3 py-2.5 rounded-xl border ${hasVal ? 'bg-sky-50/70 border-sky-200' : 'bg-white border-slate-200'} ${canEditThisSup ? 'active:bg-amber-50 cursor-pointer' : 'opacity-80'} flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-navy-900">${wd.shortLabel}</span>
+            <span class="text-xs font-bold ${hasVal ? 'text-navy-900' : 'text-slate-400'}">${val}</span>
+          </div>`;
+        }).join('');
+
+        return `<div class="bg-white rounded-2xl border ${isOwn ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-200'} shadow-xs overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-navy-900 text-white flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold">${sup.name}</div>
+              <div class="text-[11px] text-amber-200">${sup.role || ''}</div>
+            </div>
+            ${sup.code ? `<span class="bg-white/15 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">كود ${sup.code}</span>` : ''}
+          </div>
+          <div class="p-2.5 space-y-1.5">${rowsHtml}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderUI() {
+      applyEmblemAndPwaAssets();
+      renderAuthBar();
+
+      document.getElementById('headerDirectorate').textContent = appState.master.directorate;
+      document.getElementById('headerDepartment').textContent = appState.master.department;
+      document.getElementById('monthSelect').value = String(appState.month);
+      document.getElementById('yearInput').value = String(appState.year);
+      document.getElementById('lastSavedText').textContent = `تم الحفظ تلقائياً (${appState.lastSavedAt})`;
+
+      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
+      document.getElementById('workdaysSummaryBadge').textContent =
+        `${workdays.length} يوم عمل (بدون الجمعة والسبت) — ${ARABIC_MONTHS[appState.month]} ${appState.year}`;
+
+      const isPrimary = appState.activeStage === 'primary';
       const tabPrimary = document.getElementById('tabPrimary');
       const tabPrep = document.getElementById('tabPrep');
       if (tabPrimary && tabPrep) {
@@ -2006,82 +1819,99 @@
         }
       }
 
-      if (previewTitleEl) {
-        previewTitleEl.textContent = isPrimary
-          ? 'جدول موجهي المرحلة الابتدائية'
-          : 'جدول موجهي المرحلة الإعدادية والثانوية';
-      }
+      document.getElementById('previewStageTitle').textContent = isPrimary
+        ? `جدول موجهي المرحلة الابتدائية — ${ARABIC_MONTHS[appState.month]} ${appState.year} م`
+        : `جدول موجهي الإعدادي والثانوي — ${ARABIC_MONTHS[appState.month]} ${appState.year} م`;
 
-      updateAuthUIControls();
-      updateLastSavedLabel();
-      renderDesktopSchedule();
-      renderMobileSequential();
+      document.getElementById('previewStageHint').textContent = isMonthLocked()
+        ? 'هذا الشهر معتمد ومغلق للتعديل.'
+        : isAdminUser()
+          ? 'صلاحية الأدمن مفعلة: انقر على أي خلية للتسجيل أو التعديل أو دمج اليوم.'
+          : currentAuthSession.role === 'supervisor'
+            ? `أنت مسجل باسم (${currentAuthSession.name}) — يمكنك التعديل في عمودك فقط.`
+            : 'انقر على أي خلية في عمودك لتسجيل الدخول بكلمة المرور والبدء بالتعديل.';
+
+      const mount = document.getElementById('scheduleSheetMount');
+      if (mount) {
+        mount.innerHTML = renderScheduleSheetHTML(appState.activeStage, false);
+      }
+      renderMobileSequentialCards(appState.activeStage);
     }
 
     // نافذة الخلية مع التحقق من الصلاحيات والتعارض
     function openCellModal(stage, dateIso, supervisorId, openedFromMerged = false) {
       if (currentAuthSession.role === 'guest') {
-        showBanner('يرجى تسجيل الدخول أولاً بحسابك لتتمكن من تسجيل أو تعديل خط السير.', 'warning');
-        openLoginModal();
+        const supList = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+        const targetSup = supList.find(s => s.id === supervisorId);
+        pendingCellAfterLogin = { stage, dateIso, supervisorId, openedFromMerged };
+        showBanner(
+          targetSup
+            ? `أدخل كلمة المرور الخاصة بـ (${targetSup.name}) للتسجيل في عموده.`
+            : 'يرجى تسجيل الدخول أولاً بحسابك لتتمكن من تسجيل أو تعديل خط السير.',
+          'warning'
+        );
+        openLoginModal(stage, supervisorId);
+        return;
+      }
+
+      if (isMonthLocked()) {
+        showBanner('هذا الشهر معتمد ومغلق ولا يمكن تعديل بياناته.', 'warning');
         return;
       }
 
       if (openedFromMerged && !isAdminUser()) {
-        showBanner('هذا اليوم مدمج بالكامل من قبل الأدمن (الموجه الأول) ولا يمكن تعديله إلا من حساب الأدمن.', 'error');
+        showBanner('تعديل أو فك دمج الأيام متاح لحساب الأدمن (الموجه الأول) فقط.', 'warning');
         return;
       }
 
-      if (!isAdminUser() && isCurrentMonthLocked()) {
-        showBanner('تم اعتماد وإغلاق هذا الشهر من قبل الموجه الأول ولا يمكن تعديله.', 'error');
+      if (!canEditSupervisorCell(stage, supervisorId)) {
+        showBanner('غير مصرح لك بتعديل خط سير موجه آخر — يُسمح لك بالتعديل في عمودك فقط.', 'warning');
         return;
       }
 
-      if (!canEditCell(stage, supervisorId)) {
-        showBanner('غير مصرح لك بتعديل خلايا زميل آخر — صلاحياتك مقتصرة على عمودك فقط.', 'error');
-        return;
-      }
+      const dayObj = (appState.schedules[stage] && appState.schedules[stage][dateIso]) || {
+        mergedBanner: null,
+        mergedType: null,
+        visits: {}
+      };
+      const supList = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+      const sup = supList.find(s => s.id === supervisorId) || supList[0];
+      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
+      const wd = workdays.find(w => w.iso === dateIso);
+      const dateLabel = wd ? wd.shortLabel : dateIso;
 
-      const initialListType = stage === 'primary' ? 'primary' : 'prep';
-      modalContext = { stage, dateIso, supervisorId, schoolListType: initialListType };
-      const isPrimary = stage === 'primary';
-      const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
-      const sup = supervisors.find(s => s.id === supervisorId);
-      const dayEntry = appState.schedules[stage]?.[dateIso] || { visits: {} };
-      const existing = dayEntry.visits?.[supervisorId];
-      const currentText = existing ? (typeof existing === 'string' ? existing : existing.text) : '';
+      const defaultSchoolType = stage === 'primary' ? 'primary' : 'prep';
+      modalContext = {
+        stage,
+        dateIso,
+        supervisorId: sup ? sup.id : '',
+        schoolListType: defaultSchoolType
+      };
 
-      const parts = dateIso.split('-');
-      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      const dayLabel = `${ARABIC_WEEKDAYS[dt.getDay()]} ${Number(parts[1])}/${Number(parts[2])}`;
+      document.getElementById('modalTitle').textContent =
+        stage === 'primary' ? 'تسجيل / تعديل — الابتدائي' : 'تسجيل / تعديل — الإعدادي والثانوي';
+      document.getElementById('modalSubtitle').textContent = `${sup ? sup.name : ''} • ${dateLabel}`;
 
-      document.getElementById('modalTitle').textContent = openedFromMerged
-        ? `تعديل اليوم المدمج — ${isPrimary ? 'الابتدائي' : 'الإعدادي والثانوي'}`
-        : `تسجيل / تعديل — ${isPrimary ? 'الابتدائي' : 'الإعدادي والثانوي'}`;
-      document.getElementById('modalSubtitle').textContent = openedFromMerged
-        ? `اليوم مدمج لجميع الموجهين • ${dayLabel}`
-        : `${sup ? sup.name : ''} • ${dayLabel}`;
-      document.getElementById('modalSchoolInput').value = currentText || '';
-      document.getElementById('modalChristianCategory').value = 'all';
-
-      document.querySelectorAll('[data-admin-only="true"]').forEach(el => {
-        if (isAdminUser()) el.classList.remove('hidden');
-        else el.classList.add('hidden');
-      });
+      const currentVal = dayObj.mergedBanner ? '' : ((dayObj.visits && dayObj.visits[modalContext.supervisorId]) || '');
+      document.getElementById('modalSchoolInput').value = currentVal === '—' ? '' : currentVal;
 
       const mergedBox = document.getElementById('modalMergedStatusBox');
       const mergedText = document.getElementById('modalMergedStatusText');
-      toggleUnmergeConfirmStep(false);
-      if (mergedBox && mergedText) {
-        if (dayEntry.mergedBanner && isAdminUser()) {
-          mergedText.textContent = `الحالة الحالية لليوم: ${dayEntry.mergedBanner}`;
-          mergedBox.classList.remove('hidden');
-        } else {
-          mergedBox.classList.add('hidden');
-        }
+      if (dayObj.mergedBanner && isAdminUser()) {
+        mergedBox.classList.remove('hidden');
+        mergedText.textContent = `هذا اليوم مدمج حالياً بعنوان: "${dayObj.mergedBanner}"`;
+      } else {
+        mergedBox.classList.add('hidden');
       }
+      toggleUnmergeConfirmStep(false);
 
-      updateModalSchoolTypeButtons();
+      document.querySelectorAll('#cellModal [data-admin-only="true"]').forEach(btn => {
+        btn.classList.toggle('hidden', !isAdminUser());
+      });
+
+      document.getElementById('modalChristianCategory').value = 'all';
       populateModalChristianSelect();
+      updateModalSchoolTypeButtons();
       handleModalSchoolInput();
 
       document.getElementById('cellModal').classList.remove('hidden');
@@ -2089,101 +1919,105 @@
     }
 
     function closeCellModal() {
+      toggleUnmergeConfirmStep(false);
       document.getElementById('cellModal').classList.add('hidden');
     }
 
-    function resetModalSchoolInput() {
-      document.getElementById('modalSchoolInput').value = '';
-      handleModalSchoolInput();
+    function toggleUnmergeConfirmStep(showConfirm) {
+      const btn = document.getElementById('modalUnmergeToggleBtn');
+      const panel = document.getElementById('modalUnmergeConfirmPanel');
+      if (!btn || !panel) return;
+      if (showConfirm) {
+        btn.classList.add('hidden');
+        panel.classList.remove('hidden');
+      } else {
+        btn.classList.remove('hidden');
+        panel.classList.add('hidden');
+      }
     }
 
-    function getStageSchoolsList(listType) {
-      if (listType === 'primary') return appState.master.primarySchools;
-      if (listType === 'secondary') return appState.master.secondarySchools;
-      return appState.master.prepSchools;
+    function confirmUnmergeFromModal() {
+      if (!isAdminUser()) return;
+      const { stage, dateIso } = modalContext;
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      if (dayObj) {
+        dayObj.mergedBanner = null;
+        dayObj.mergedType = null;
+        saveState();
+        renderUI();
+        showBanner('تم إلغاء الدمج وإعادة الخانات الفردية لكل موجه.', 'info');
+      }
+      closeCellModal();
     }
 
-    function getFilteredSchoolsByType(listType) {
-      if (listType === 'primary') {
-        return [...(appState.master.primarySchools || [])].sort((a, b) => a.localeCompare(b, 'ar'));
-      }
-      if (listType === 'prep') {
-        return [...(appState.master.prepSchools || [])].sort((a, b) => a.localeCompare(b, 'ar'));
-      }
-      if (listType === 'secondary') {
-        return [...(appState.master.secondarySchools || [])].sort((a, b) => a.localeCompare(b, 'ar'));
-      }
-      return [
-        ...new Set([
-          ...(appState.master.primarySchools || []),
-          ...(appState.master.prepSchools || []),
-          ...(appState.master.secondarySchools || [])
-        ])
-      ].sort((a, b) => a.localeCompare(b, 'ar'));
+    function getSchoolsByType(type) {
+      const p = appState.master.primarySchools || [];
+      const pr = appState.master.prepSchools || [];
+      const s = appState.master.secondarySchools || [];
+      let list = [];
+      if (type === 'primary') list = [...p];
+      else if (type === 'prep') list = [...pr];
+      else if (type === 'secondary') list = [...s];
+      else list = [...p, ...pr, ...s];
+
+      const unique = Array.from(new Set(list.map(x => String(x || '').trim()).filter(Boolean)));
+      return unique.sort((a, b) => a.localeCompare(b, 'ar'));
     }
 
     function updateModalSchoolTypeButtons() {
-      const group = document.getElementById('modalSchoolTypeGroup');
-      if (!group) return;
       const counts = {
-        primary: (appState.master.primarySchools || []).length,
-        prep: (appState.master.prepSchools || []).length,
-        secondary: (appState.master.secondarySchools || []).length,
-        all: getFilteredSchoolsByType('all').length
+        primary: getSchoolsByType('primary').length,
+        prep: getSchoolsByType('prep').length,
+        secondary: getSchoolsByType('secondary').length,
+        all: getSchoolsByType('all').length
       };
       const labels = {
-        primary: 'الابتدائي',
-        prep: 'الإعدادي',
-        secondary: 'الثانوي',
-        all: 'الكل'
+        primary: `الابتدائي (${counts.primary})`,
+        prep: `الإعدادي (${counts.prep})`,
+        secondary: `الثانوي (${counts.secondary})`,
+        all: `الكل (${counts.all})`
       };
-      group.querySelectorAll('button[data-school-type]').forEach(btn => {
-        const type = btn.getAttribute('data-school-type');
-        btn.textContent = `${labels[type] || ''} (${counts[type] ?? 0})`;
-        if (type === modalContext.schoolListType) {
+      document.querySelectorAll('#modalSchoolTypeGroup button[data-school-type]').forEach(btn => {
+        const t = btn.getAttribute('data-school-type');
+        btn.textContent = labels[t] || t;
+        if (t === modalContext.schoolListType) {
           btn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-navy-900 text-white shadow-xs';
         } else {
-          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-white hover:bg-sky-100 text-slate-700 border border-slate-300';
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-white text-slate-700 hover:bg-sky-100 border border-sky-200';
         }
       });
     }
 
-    function setModalSchoolListType(listType) {
-      modalContext.schoolListType = listType;
+    function setModalSchoolListType(type) {
+      modalContext.schoolListType = type;
       updateModalSchoolTypeButtons();
       handleModalSchoolInput();
     }
 
-    function checkSchoolConflictForDay(schoolName) {
-      const clean = (schoolName || '').trim();
+    function checkSameDaySchoolConflict(schoolName) {
+      const clean = String(schoolName || '').trim();
       const box = document.getElementById('modalConflictWarningBox');
       const txt = document.getElementById('modalConflictWarningText');
-      if (!box || !txt) return;
-
-      const ignoredValues = ['', 'الادارة', 'الاداره', 'بمدرسته', 'أعمال امتحانات'];
-      if (ignoredValues.includes(clean)) {
+      if (!clean || ['الادارة', 'بمدرسته', 'أعمال امتحانات'].includes(clean)) {
         box.classList.add('hidden');
         return;
       }
-
-      const { dateIso, supervisorId } = modalContext;
+      const { stage, dateIso, supervisorId } = modalContext;
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      const supList = stage === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+      if (!dayObj || !dayObj.visits) {
+        box.classList.add('hidden');
+        return;
+      }
       const conflicts = [];
-      ['primary', 'prep'].forEach(st => {
-        const dayEntry = appState.schedules[st]?.[dateIso];
-        if (!dayEntry || !dayEntry.visits) return;
-        const supList = st === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
-        Object.entries(dayEntry.visits).forEach(([otherSupId, visitVal]) => {
-          if (otherSupId === supervisorId) return;
-          const vText = typeof visitVal === 'string' ? visitVal : (visitVal?.text || '');
-          if (vText.trim() === clean) {
-            const otherSup = supList.find(s => s.id === otherSupId);
-            if (otherSup) conflicts.push(otherSup.name);
-          }
-        });
+      Object.entries(dayObj.visits).forEach(([otherSupId, val]) => {
+        if (otherSupId !== supervisorId && String(val || '').trim() === clean) {
+          const otherSup = supList.find(s => s.id === otherSupId);
+          if (otherSup) conflicts.push(otherSup.name);
+        }
       });
-
-      if (conflicts.length > 0) {
-        txt.textContent = `تنبيه تعارض: المدرسة "${clean}" مسجلة بالفعل في نفس اليوم للموجه (${conflicts.join(' ، ')}). يمكنك الاستمرار أو اختيار مدرسة أخرى.`;
+      if (conflicts.length) {
+        txt.textContent = `تنبيه: المدرسة (${clean}) مسجلة بالفعل في نفس اليوم للموجه: ${conflicts.join(' ، ')}.`;
         box.classList.remove('hidden');
       } else {
         box.classList.add('hidden');
@@ -2191,108 +2025,78 @@
     }
 
     function handleModalSchoolInput() {
-      const input = document.getElementById('modalSchoolInput');
-      const query = (input.value || '').trim();
-      checkSchoolConflictForDay(query);
+      const query = (document.getElementById('modalSchoolInput').value || '').trim();
+      checkSameDaySchoolConflict(query);
 
-      const schools = getFilteredSchoolsByType(modalContext.schoolListType);
+      const schools = getSchoolsByType(modalContext.schoolListType);
+      const qLower = query.toLowerCase();
       const filtered = query
-        ? schools.filter(sc => sc.includes(query))
+        ? schools.filter(sc => sc.toLowerCase().includes(qLower))
         : schools;
 
-      const suggestionsEl = document.getElementById('modalSchoolSuggestions');
-      suggestionsEl.innerHTML = filtered.map(sc => `
-        <button type="button" onclick="pickSchoolInModal('${sc.replace(/'/g, "\\'")}')" class="w-full text-right px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-sky-50 transition">
-          ${sc}
-        </button>
-      `).join('') || '<div class="px-3.5 py-3 text-xs text-slate-400 text-center">لا توجد نتائج مطابقة في القائمة المختارة، يمكنك التبديل لنوع آخر أو اعتماد الاسم كمدرسة جديدة</div>';
+      const sugBox = document.getElementById('modalSchoolSuggestions');
+      if (!filtered.length) {
+        sugBox.innerHTML = `<div class="px-3 py-3 text-xs text-slate-500 text-center">لا توجد مدارس مطابقة في القائمة — يمكنك اعتماد الاسم الجديد بالأسفل.</div>`;
+      } else {
+        sugBox.innerHTML = filtered.map(sc => {
+          const safeEsc = sc.replace(/'/g, "\\'");
+          return `<button type="button" onclick="pickSchoolFromSuggestion('${safeEsc}')" class="w-full text-right px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-sky-50 flex items-center justify-between">
+            <span>${sc}</span>
+            <span class="text-[11px] text-sky-700 font-semibold">اختيار</span>
+          </button>`;
+        }).join('');
+      }
 
       const customBox = document.getElementById('modalCustomSchoolBox');
-      const allKnownSchools = [
-        ...(appState.master.primarySchools || []),
-        ...(appState.master.prepSchools || []),
-        ...(appState.master.secondarySchools || [])
-      ];
-      const exactMatch = allKnownSchools.some(sc => sc.trim() === query);
-      if (query && !exactMatch) {
-        document.getElementById('modalCustomSchoolLabel').textContent = `مدرسة غير موجودة بالقائمة: "${query}"`;
+      const customLabel = document.getElementById('modalCustomSchoolLabel');
+      const exactExists = getSchoolsByType('all').some(sc => sc.toLowerCase() === qLower);
+      if (query && !exactExists && !['الادارة', 'بمدرسته', 'أعمال امتحانات'].includes(query)) {
+        customLabel.textContent = `إضافة "${query}" إلى قائمة المدارس المعتمدة؟`;
         customBox.classList.remove('hidden');
       } else {
         customBox.classList.add('hidden');
       }
     }
 
-    function pickSchoolInModal(schoolName) {
+    function pickSchoolFromSuggestion(schoolName) {
       document.getElementById('modalSchoolInput').value = schoolName;
+      checkSameDaySchoolConflict(schoolName);
+      document.getElementById('modalCustomSchoolBox').classList.add('hidden');
+    }
+
+    function resetModalSchoolInput() {
+      document.getElementById('modalSchoolInput').value = '';
+      checkSameDaySchoolConflict('');
       handleModalSchoolInput();
     }
 
     function confirmAddCustomSchoolFromModal() {
-      const query = (document.getElementById('modalSchoolInput').value || '').trim();
-      if (!query) return;
-      const targetListType = modalContext.schoolListType === 'all' ? modalContext.stage : modalContext.schoolListType;
-      const list = getStageSchoolsList(targetListType);
-      if (!list.includes(query)) {
-        list.push(query);
-        list.sort((a, b) => a.localeCompare(b, 'ar'));
+      const name = (document.getElementById('modalSchoolInput').value || '').trim();
+      if (!name) return;
+      const targetKey = modalContext.schoolListType === 'secondary'
+        ? 'secondarySchools'
+        : modalContext.schoolListType === 'prep'
+          ? 'prepSchools'
+          : 'primarySchools';
+      const arr = appState.master[targetKey] || [];
+      if (!arr.includes(name)) {
+        arr.push(name);
+        appState.master[targetKey] = arr;
+        saveState();
       }
-      saveState();
-      updateModalSchoolTypeButtons();
-      handleModalSchoolInput();
-      showBanner(`تمت إضافة المدرسة "${query}" إلى القائمة المعتمدة.`, 'success');
-    }
-
-    function saveCellModalValue() {
-      const { stage, dateIso, supervisorId } = modalContext;
-      if (!canEditCell(stage, supervisorId)) {
-        showBanner('غير مصرح لك بحفظ تعديل في هذه الخلية.', 'error');
-        closeCellModal();
-        return;
-      }
-
-      const val = (document.getElementById('modalSchoolInput').value || '').trim();
-      const dayEntry = appState.schedules[stage][dateIso];
-      if (!dayEntry) return;
-
-      dayEntry.mergedBanner = null;
-      dayEntry.mergedType = null;
-      if (!dayEntry.visits) dayEntry.visits = {};
-
-      if (!val) {
-        delete dayEntry.visits[supervisorId];
-      } else {
-        const allKnown = [
-          ...(appState.master.primarySchools || []),
-          ...(appState.master.prepSchools || []),
-          ...(appState.master.secondarySchools || [])
-        ];
-        if (!['الادارة', 'بمدرسته', 'أعمال امتحانات'].includes(val) && !allKnown.includes(val)) {
-          const targetListType = modalContext.schoolListType === 'all' ? stage : modalContext.schoolListType;
-          const list = getStageSchoolsList(targetListType);
-          list.push(val);
-          list.sort((a, b) => a.localeCompare(b, 'ar'));
-        }
-        dayEntry.visits[supervisorId] = {
-          text: val,
-          kind: val === 'أعمال امتحانات' ? 'exam' : 'school'
-        };
-      }
-
-      saveState();
-      renderUI();
-      closeCellModal();
+      document.getElementById('modalCustomSchoolBox').classList.add('hidden');
+      showBanner(`تم اعتماد وإضافة المدرسة (${name}) إلى القائمة.`, 'success');
     }
 
     function clearModalCellValue() {
       const { stage, dateIso, supervisorId } = modalContext;
-      if (!canEditCell(stage, supervisorId)) {
-        showBanner('غير مصرح لك بتفريغ هذه الخلية.', 'error');
-        closeCellModal();
-        return;
-      }
-      const dayEntry = appState.schedules[stage]?.[dateIso];
-      if (dayEntry && dayEntry.visits) {
-        delete dayEntry.visits[supervisorId];
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      if (!dayObj) return;
+      if (dayObj.mergedBanner && isAdminUser()) {
+        dayObj.mergedBanner = null;
+        dayObj.mergedType = null;
+      } else if (dayObj.visits) {
+        delete dayObj.visits[supervisorId];
       }
       saveState();
       renderUI();
@@ -2300,26 +2104,65 @@
       showBanner('تم تفريغ الخلية بنجاح.', 'info');
     }
 
-    function selectQuickValueInModal(text) {
-      document.getElementById('modalSchoolInput').value = text;
-      saveCellModalValue();
-    }
+    function saveCellModalValue() {
+      const val = (document.getElementById('modalSchoolInput').value || '').trim();
+      const { stage, dateIso, supervisorId } = modalContext;
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      if (!dayObj) return;
 
-    function applyMergedDayInModal(bannerText, mergedType) {
-      if (!isAdminUser()) {
-        showBanner('دمج اليوم بالكامل متاح لحساب الأدمن فقط.', 'error');
+      if (!val) {
+        clearModalCellValue();
         return;
       }
-      const { stage, dateIso } = modalContext;
-      const dayEntry = appState.schedules[stage]?.[dateIso];
-      if (!dayEntry) return;
-      dayEntry.mergedBanner = bannerText;
-      dayEntry.mergedType = mergedType;
-      dayEntry.visits = {};
+
+      if (dayObj.mergedBanner && isAdminUser()) {
+        dayObj.mergedBanner = null;
+        dayObj.mergedType = null;
+      }
+      dayObj.visits[supervisorId] = val;
       saveState();
       renderUI();
       closeCellModal();
-      showBanner(`تم تطبيق "${bannerText}" لجميع موجهي اليوم.`, 'success');
+      showBanner(`تم حفظ (${val}) بنجاح.`, 'success');
+    }
+
+    function selectQuickValueInModal(valueText, mergeWholeDay = false) {
+      if (mergeWholeDay && !isAdminUser()) {
+        showBanner('دمج اليوم بالكامل متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
+      const { stage, dateIso, supervisorId } = modalContext;
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      if (!dayObj) return;
+
+      if (mergeWholeDay) {
+        dayObj.mergedBanner = valueText;
+        dayObj.mergedType = /إجازة|عيد/.test(valueText) ? 'holiday' : 'meeting';
+      } else {
+        dayObj.mergedBanner = null;
+        dayObj.mergedType = null;
+        dayObj.visits[supervisorId] = valueText;
+      }
+      saveState();
+      renderUI();
+      closeCellModal();
+      showBanner(`تم تطبيق (${valueText}) بنجاح.`, 'success');
+    }
+
+    function applyMergedDayInModal(title, type) {
+      if (!isAdminUser()) {
+        showBanner('دمج اليوم بالكامل متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
+      const { stage, dateIso } = modalContext;
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      if (!dayObj) return;
+      dayObj.mergedBanner = title;
+      dayObj.mergedType = type;
+      saveState();
+      renderUI();
+      closeCellModal();
+      showBanner(`تم دمج اليوم بعنوان: ${title}.`, 'success');
     }
 
     function populateModalChristianSelect() {
@@ -2328,137 +2171,60 @@
       const items = cat === 'all'
         ? CHRISTIAN_OCCASIONS
         : CHRISTIAN_OCCASIONS.filter(item => item.category === cat);
-      sel.innerHTML = items.map(item => `<option value="${item.title}">${item.title}</option>`).join('');
+      sel.innerHTML = items.map(it => `<option value="${it.title}">${it.title}</option>`).join('');
     }
 
-    function applyChristianOccasionInModal(mergeFullDay) {
+    function applyChristianOccasionInModal(mergeAllDay) {
+      if (mergeAllDay && !isAdminUser()) {
+        showBanner('دمج اليوم بالكامل متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
       const title = document.getElementById('modalChristianSelect').value;
       if (!title) return;
       const { stage, dateIso, supervisorId } = modalContext;
-      const dayEntry = appState.schedules[stage]?.[dateIso];
-      if (!dayEntry) return;
+      const dayObj = appState.schedules[stage] && appState.schedules[stage][dateIso];
+      if (!dayObj) return;
 
-      if (mergeFullDay) {
-        if (!isAdminUser()) {
-          showBanner('دمج اليوم بالكامل متاح لحساب الأدمن فقط.', 'error');
-          return;
-        }
-        dayEntry.mergedBanner = title;
-        dayEntry.mergedType = 'christian';
-        dayEntry.visits = {};
-        showBanner(`تم دمج المناسبة الدينية "${title}" لليوم بالكامل.`, 'success');
+      if (mergeAllDay) {
+        dayObj.mergedBanner = title;
+        dayObj.mergedType = /إجازة|عيد/.test(title) ? 'holiday' : 'christian';
       } else {
-        if (!canEditCell(stage, supervisorId)) {
-          showBanner('غير مصرح لك بتعديل هذه الخلية.', 'error');
-          return;
-        }
-        dayEntry.mergedBanner = null;
-        dayEntry.mergedType = null;
-        if (!dayEntry.visits) dayEntry.visits = {};
-        dayEntry.visits[supervisorId] = { text: title, kind: 'christian' };
-        showBanner(`تم تسجيل المناسبة الدينية "${title}" للموجه.`, 'success');
+        dayObj.mergedBanner = null;
+        dayObj.mergedType = null;
+        dayObj.visits[supervisorId] = title;
       }
-
       saveState();
       renderUI();
       closeCellModal();
+      showBanner(`تم إدراج (${title}) بنجاح.`, 'success');
     }
 
-    // نافذة البيانات الأساسية وإدارة كلمات المرور (للأدمن فقط)
-    function switchMasterTab(tabName) {
-      const tabs = ['supervisors', 'schools', 'passwords', 'general'];
-      tabs.forEach(t => {
-        const cap = t.charAt(0).toUpperCase() + t.slice(1);
-        const btn = document.getElementById(`masterTab${cap}`);
-        const pane = document.getElementById(`masterPane${cap}`);
-        if (!btn || !pane) return;
-        if (t === tabName) {
-          btn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold bg-white text-navy-900 border border-b-0 border-slate-200';
-          pane.classList.remove('hidden');
-        } else {
-          btn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:bg-white/60';
-          pane.classList.add('hidden');
-        }
-      });
-    }
-
-    function renderAdminPasswordsLists() {
-      document.getElementById('masterAdminPasswordInput').value = appState.master.adminPassword || 'admin123';
-
-      const pContainer = document.getElementById('adminPrimaryPasswordsList');
-      const sContainer = document.getElementById('adminPrepPasswordsList');
-
-      pContainer.innerHTML = (appState.master.primarySupervisors || []).map(sup => `
-        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200">
-          <div class="min-w-0">
-            <div class="font-extrabold text-xs text-slate-900 truncate">${sup.name}</div>
-            <div class="text-[10px] text-slate-500">كود البصمة: ${sup.code || '—'}</div>
-          </div>
-          <input type="text" data-pass-stage="primary" data-pass-id="${sup.id}" value="${sup.password || sup.code || ''}" class="w-28 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-center text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-700" />
-        </div>
-      `).join('');
-
-      sContainer.innerHTML = (appState.master.prepSupervisors || []).map(sup => `
-        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200">
-          <div class="min-w-0">
-            <div class="font-extrabold text-xs text-slate-900 truncate">${sup.name}</div>
-            <div class="text-[10px] text-slate-500">كود البصمة: ${sup.code || '—'}</div>
-          </div>
-          <input type="text" data-pass-stage="prep" data-pass-id="${sup.id}" value="${sup.password || sup.code || ''}" class="w-28 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-center text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-700" />
-        </div>
-      `).join('');
-    }
-
-    function updateMasterCountsPreview() {
-      const pSupLines = (document.getElementById('masterPrimarySupervisorsInput')?.value || '')
-        .split('\n').map(l => l.trim()).filter(Boolean);
-      const sSupLines = (document.getElementById('masterPrepSupervisorsInput')?.value || '')
-        .split('\n').map(l => l.trim()).filter(Boolean);
-      const pSchLines = (document.getElementById('masterPrimarySchoolsInput')?.value || '')
-        .split('\n').map(l => l.trim()).filter(Boolean);
-      const prepSchLines = (document.getElementById('masterPrepSchoolsInput')?.value || '')
-        .split('\n').map(l => l.trim()).filter(Boolean);
-      const secSchLines = (document.getElementById('masterSecondarySchoolsInput')?.value || '')
-        .split('\n').map(l => l.trim()).filter(Boolean);
-
-      const pSupBadge = document.getElementById('primarySupCountBadge');
-      const sSupBadge = document.getElementById('prepSupCountBadge');
-      const pSchBadge = document.getElementById('primarySchoolsCountBadge');
-      const prepSchBadge = document.getElementById('prepSchoolsCountBadge');
-      const secSchBadge = document.getElementById('secondarySchoolsCountBadge');
-
-      if (pSupBadge) pSupBadge.textContent = `${pSupLines.length} موجه`;
-      if (sSupBadge) sSupBadge.textContent = `${sSupLines.length} موجه`;
-      if (pSchBadge) pSchBadge.textContent = `${pSchLines.length} مدرسة`;
-      if (prepSchBadge) prepSchBadge.textContent = `${prepSchLines.length} مدرسة`;
-      if (secSchBadge) secSchBadge.textContent = `${secSchLines.length} مدرسة`;
-    }
-
+    // نافذة البيانات الأساسية والصلاحيات (للأدمن فقط)
     function openMasterModal() {
       if (!isAdminUser()) {
-        showBanner('لوحة تحكم البيانات الأساسية وكلمات المرور متاحة لحساب الأدمن فقط.', 'error');
+        showBanner('لوحة البيانات الأساسية وإدارة كلمات المرور متاحة لحساب الأدمن فقط.', 'warning');
         openLoginModal();
         return;
       }
-
       document.getElementById('masterDirectorateInput').value = appState.master.directorate;
       document.getElementById('masterDepartmentInput').value = appState.master.department;
 
-      document.getElementById('masterPrimarySupervisorsInput').value = appState.master.primarySupervisors
-        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
+      document.getElementById('masterPrimarySupervisorsInput').value = (appState.master.primarySupervisors || [])
+        .map(s => `${s.name} | ${s.role || ''} | ${s.code || ''}`)
         .join('\n');
 
-      document.getElementById('masterPrepSupervisorsInput').value = appState.master.prepSupervisors
-        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
+      document.getElementById('masterPrepSupervisorsInput').value = (appState.master.prepSupervisors || [])
+        .map(s => `${s.name} | ${s.role || ''} | ${s.code || ''}`)
         .join('\n');
 
       document.getElementById('masterPrimarySchoolsInput').value = (appState.master.primarySchools || []).join('\n');
       document.getElementById('masterPrepSchoolsInput').value = (appState.master.prepSchools || []).join('\n');
       document.getElementById('masterSecondarySchoolsInput').value = (appState.master.secondarySchools || []).join('\n');
 
+      document.getElementById('masterAdminPasswordInput').value = appState.master.adminPassword || 'admin123';
       renderAdminPasswordsLists();
-      switchMasterTab('supervisors');
       updateMasterCountsPreview();
+      switchMasterTab('supervisors');
       document.getElementById('masterModal').classList.remove('hidden');
     }
 
@@ -2466,624 +2232,272 @@
       document.getElementById('masterModal').classList.add('hidden');
     }
 
+    function switchMasterTab(tabName) {
+      const tabs = ['supervisors', 'schools', 'passwords', 'general'];
+      tabs.forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        const btn = document.getElementById(`masterTab${cap}`);
+        const pane = document.getElementById(`masterPane${cap}`);
+        if (btn && pane) {
+          if (t === tabName) {
+            btn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold bg-white text-navy-900 border border-b-0 border-slate-200';
+            pane.classList.remove('hidden');
+          } else {
+            btn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-extrabold text-slate-600 hover:bg-white/60';
+            pane.classList.add('hidden');
+          }
+        }
+      });
+    }
+
+    function renderAdminPasswordsLists() {
+      const pContainer = document.getElementById('adminPrimaryPasswordsList');
+      const sContainer = document.getElementById('adminPrepPasswordsList');
+
+      const buildRows = (list, stageKey) => (list || []).map(sup => {
+        const currentPwd = sup.password || sup.code || '';
+        return `<div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-navy-900 truncate">${sup.name}</div>
+            <div class="text-[11px] text-slate-500">كود البصمة: ${sup.code || '—'}</div>
+          </div>
+          <input type="text" data-pwd-stage="${stageKey}" data-pwd-id="${sup.id}" value="${currentPwd}" class="w-28 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy-700" />
+        </div>`;
+      }).join('');
+
+      if (pContainer) pContainer.innerHTML = buildRows(appState.master.primarySupervisors, 'primary');
+      if (sContainer) sContainer.innerHTML = buildRows(appState.master.prepSupervisors, 'prep');
+    }
+
+    function updateMasterCountsPreview() {
+      const pSupLines = (document.getElementById('masterPrimarySupervisorsInput').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const sSupLines = (document.getElementById('masterPrepSupervisorsInput').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const pSchLines = (document.getElementById('masterPrimarySchoolsInput').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const prSchLines = (document.getElementById('masterPrepSchoolsInput').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const secSchLines = (document.getElementById('masterSecondarySchoolsInput').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+
+      document.getElementById('primarySupCountBadge').textContent = `${pSupLines.length} موجهين`;
+      document.getElementById('prepSupCountBadge').textContent = `${sSupLines.length} موجهين`;
+      document.getElementById('primarySchoolsCountBadge').textContent = `${pSchLines.length} مدرسة`;
+      document.getElementById('prepSchoolsCountBadge').textContent = `${prSchLines.length} مدرسة`;
+      document.getElementById('secondarySchoolsCountBadge').textContent = `${secSchLines.length} مدرسة`;
+    }
+
+    function parseSupervisorsTextarea(text, prefix, existingList) {
+      const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
+      return lines.map((line, idx) => {
+        const parts = line.split('|').map(p => p.trim());
+        const existing = existingList[idx] || {};
+        const code = parts[2] !== undefined ? parts[2] : (existing.code || '');
+        const password = existing.password || code || '1234';
+        return {
+          id: existing.id || `${prefix}${idx + 1}`,
+          name: parts[0] || existing.name || `موجه ${idx + 1}`,
+          role: parts[1] !== undefined ? parts[1] : (existing.role || ''),
+          code,
+          password
+        };
+      });
+    }
+
     function saveMasterFromModal() {
-      if (!isAdminUser()) return;
+      if (!isAdminUser()) {
+        showBanner('حفظ الإعدادات متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
+      appState.master.directorate = (document.getElementById('masterDirectorateInput').value || '').trim() || 'إدارة قنا التعليمية';
+      appState.master.department = (document.getElementById('masterDepartmentInput').value || '').trim() || 'توجيه الدراسات الاجتماعية';
 
-      const directorate = (document.getElementById('masterDirectorateInput').value || '').trim() || 'إدارة قنا التعليمية';
-      const department = (document.getElementById('masterDepartmentInput').value || '').trim() || 'توجيه الدراسات الاجتماعية';
-      const newAdminPass = (document.getElementById('masterAdminPasswordInput').value || '').trim() || 'admin123';
+      appState.master.primarySupervisors = parseSupervisorsTextarea(
+        document.getElementById('masterPrimarySupervisorsInput').value,
+        'p',
+        appState.master.primarySupervisors
+      );
+      appState.master.prepSupervisors = parseSupervisorsTextarea(
+        document.getElementById('masterPrepSupervisorsInput').value,
+        's',
+        appState.master.prepSupervisors
+      );
 
-      const passMap = new Map();
-      document.querySelectorAll('input[data-pass-stage][data-pass-id]').forEach(inp => {
-        const key = `${inp.getAttribute('data-pass-stage')}:${inp.getAttribute('data-pass-id')}`;
+      const newAdminPwd = (document.getElementById('masterAdminPasswordInput').value || '').trim();
+      if (newAdminPwd) {
+        appState.master.adminPassword = newAdminPwd;
+      }
+
+      document.querySelectorAll('#masterPanePasswords input[data-pwd-stage][data-pwd-id]').forEach(inp => {
+        const stg = inp.getAttribute('data-pwd-stage');
+        const id = inp.getAttribute('data-pwd-id');
         const val = (inp.value || '').trim();
-        if (val) passMap.set(key, val);
+        const list = stg === 'primary' ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+        const sup = (list || []).find(item => item.id === id);
+        if (sup && val) {
+          sup.password = val;
+        }
       });
 
-      const primaryLines = document.getElementById('masterPrimarySupervisorsInput').value
+      appState.master.primarySchools = (document.getElementById('masterPrimarySchoolsInput').value || '')
         .split('\n').map(l => l.trim()).filter(Boolean);
-      if (primaryLines.length) {
-        appState.master.primarySupervisors = primaryLines.map((line, idx) => {
-          const parts = line.split('|').map(p => p.trim());
-          const existingSup = appState.master.primarySupervisors[idx];
-          const supId = existingSup?.id || `p_${idx + 1}`;
-          const code = parts[2] || '';
-          const customPass = passMap.get(`primary:${supId}`) || existingSup?.password || code || `100${idx + 1}`;
-          return {
-            id: supId,
-            name: parts[0] || `موجه ${idx + 1}`,
-            role: parts[1] || 'موجه  إبتدائي',
-            code,
-            password: customPass
-          };
-        });
-      }
-
-      const prepLines = document.getElementById('masterPrepSupervisorsInput').value
+      appState.master.prepSchools = (document.getElementById('masterPrepSchoolsInput').value || '')
         .split('\n').map(l => l.trim()).filter(Boolean);
-      if (prepLines.length) {
-        appState.master.prepSupervisors = prepLines.map((line, idx) => {
-          const parts = line.split('|').map(p => p.trim());
-          const existingSup = appState.master.prepSupervisors[idx];
-          const supId = existingSup?.id || `s_${idx + 1}`;
-          const code = parts[2] || '';
-          const customPass = passMap.get(`prep:${supId}`) || existingSup?.password || code || `200${idx + 1}`;
-          return {
-            id: supId,
-            name: parts[0] || `موجه ${idx + 1}`,
-            role: parts[1] || 'موجه  إعدادي',
-            code,
-            password: customPass
-          };
-        });
-      }
-
-      const pSchools = document.getElementById('masterPrimarySchoolsInput').value
-        .split('\n').map(s => s.trim()).filter(Boolean);
-      const prepSchools = document.getElementById('masterPrepSchoolsInput').value
-        .split('\n').map(s => s.trim()).filter(Boolean);
-      const secSchools = document.getElementById('masterSecondarySchoolsInput').value
-        .split('\n').map(s => s.trim()).filter(Boolean);
-
-      appState.master.directorate = directorate;
-      appState.master.department = department;
-      appState.master.adminPassword = newAdminPass;
-      appState.master.primarySchools = [...new Set(pSchools)];
-      appState.master.prepSchools = [...new Set(prepSchools)];
-      appState.master.secondarySchools = [...new Set(secSchools)];
+      appState.master.secondarySchools = (document.getElementById('masterSecondarySchoolsInput').value || '')
+        .split('\n').map(l => l.trim()).filter(Boolean);
 
       saveState();
       renderUI();
       closeMasterModal();
-      showBanner('تم تثبيت وحفظ البيانات الأساسية وكلمات المرور بنجاح.', 'success');
+      showBanner('تم تثبيت وحفظ البيانات الأساسية وقوائم المدارس وكلمات المرور بنجاح.', 'success');
     }
 
     function resetMasterToDefaults() {
       if (!isAdminUser()) return;
       appState.master = createDefaultMasterData();
       saveState();
-      openMasterModal();
       renderUI();
-      showBanner('تمت استعادة البيانات الأساسية وكلمات المرور الافتراضية المعتمدة.', 'info');
+      openMasterModal();
+      showBanner('تمت استعادة البيانات الافتراضية المعتمدة.', 'info');
     }
 
-    // الشعار والأيقونة و PWA
-    function generatePwaIconDataUrl() {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-
-        ctx.fillStyle = '#faf6e8';
-        ctx.fillRect(0, 0, 512, 512);
-
-        const cx = 256;
-        const cy = 228;
-        const outerR = 202;
-
-        ctx.strokeStyle = '#3b2410';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#e7dcc0';
-        ctx.lineWidth = 26;
-        ctx.beginPath();
-        ctx.arc(cx, cy, outerR - 18, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#3b2410';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(cx, cy, outerR - 34, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.save();
-        ctx.fillStyle = '#3b2410';
-        ctx.font = 'bold 26px Cairo, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const topLabel = 'إدارة قنا التعليمية';
-        const topChars = [...topLabel];
-        const startAngleTop = -Math.PI * 0.78;
-        const endAngleTop = -Math.PI * 0.22;
-        topChars.forEach((ch, idx) => {
-          const t = topChars.length > 1 ? idx / (topChars.length - 1) : 0.5;
-          const angle = startAngleTop + t * (endAngleTop - startAngleTop);
-          const tx = cx + Math.cos(angle) * (outerR - 20);
-          const ty = cy + Math.sin(angle) * (outerR - 20);
-          ctx.save();
-          ctx.translate(tx, ty);
-          ctx.rotate(angle + Math.PI / 2);
-          ctx.fillText(ch, 0, 0);
-          ctx.restore();
-        });
-        ctx.restore();
-
-        ctx.save();
-        ctx.fillStyle = '#3b2410';
-        ctx.font = 'bold 21px Cairo, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const botLabel = 'توجيه الدراسات الاجتماعية';
-        const botChars = [...botLabel];
-        const startAngleBot = Math.PI * 0.84;
-        const endAngleBot = Math.PI * 0.16;
-        botChars.forEach((ch, idx) => {
-          const t = botChars.length > 1 ? idx / (botChars.length - 1) : 0.5;
-          const angle = startAngleBot + t * (endAngleBot - startAngleBot);
-          const tx = cx + Math.cos(angle) * (outerR - 20);
-          const ty = cy + Math.sin(angle) * (outerR - 20);
-          ctx.save();
-          ctx.translate(tx, ty);
-          ctx.rotate(angle - Math.PI / 2);
-          ctx.fillText(ch, 0, 0);
-          ctx.restore();
-        });
-        ctx.restore();
-
-        [-1, 1].forEach(side => {
-          ctx.strokeStyle = '#5a6b24';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(cx, cy, outerR - 46, side === -1 ? Math.PI * 0.62 : -Math.PI * 0.32, side === -1 ? Math.PI * 1.32 : Math.PI * 0.38);
-          ctx.stroke();
-
-          for (let i = 0; i < 9; i++) {
-            const frac = i / 8;
-            const ang = side === -1
-              ? Math.PI * (0.66 + frac * 0.62)
-              : Math.PI * (-0.28 + frac * 0.62);
-            const lx = cx + Math.cos(ang) * (outerR - 46);
-            const ly = cy + Math.sin(ang) * (outerR - 46);
-            ctx.fillStyle = '#687b29';
-            ctx.beginPath();
-            ctx.ellipse(lx + side * 7, ly - 3, 11, 5, ang * side, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        });
-
-        const innerR = outerR - 58;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-        ctx.clip();
-
-        const skyGrad = ctx.createLinearGradient(0, cy - innerR, 0, cy + 25);
-        skyGrad.addColorStop(0, '#7eb6c4');
-        skyGrad.addColorStop(1, '#c8e1e6');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 1.4);
-
-        ctx.fillStyle = '#c8963e';
-        ctx.beginPath();
-        ctx.moveTo(cx - 10, cy + 35);
-        ctx.lineTo(cx + 62, cy - 52);
-        ctx.lineTo(cx + 128, cy + 35);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#dca94b';
-        ctx.beginPath();
-        ctx.moveTo(cx - 58, cy + 35);
-        ctx.lineTo(cx + 6, cy - 28);
-        ctx.lineTo(cx + 68, cy + 35);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#256f85';
-        ctx.fillRect(cx - innerR, cy + 32, innerR * 2, 48);
-
-        ctx.strokeStyle = '#5c3a1e';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(cx - 78, cy + 36);
-        ctx.quadraticCurveTo(cx - 84, cy - 5, cx - 74, cy - 42);
-        ctx.stroke();
-
-        ctx.fillStyle = '#4f6d24';
-        for (let f = -3; f <= 3; f++) {
-          ctx.beginPath();
-          ctx.ellipse(cx - 74 + f * 9, cy - 44 + Math.abs(f) * 3, 15, 5, f * 0.25, 0, Math.PI * 2);
-          ctx.fill();
+    // إجراءات سريعة (للأدمن فقط)
+    function applyJanuaryOfficialHolidays() {
+      if (!isAdminUser()) {
+        showBanner('تطبيق الأعياد الرسمية متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
+      if (isMonthLocked()) {
+        showBanner('الشهر مغلق ولا يمكن تعديله.', 'warning');
+        return;
+      }
+      const targetYear = appState.year || 2027;
+      ['primary', 'prep'].forEach(stage => {
+        const jan1 = `${targetYear}-01-01`;
+        const jan7 = `${targetYear}-01-07`;
+        const jan25 = `${targetYear}-01-25`;
+        if (appState.schedules[stage][jan1]) {
+          appState.schedules[stage][jan1].mergedBanner = 'إجازة رأس السنة الميلادية (1 يناير)';
+          appState.schedules[stage][jan1].mergedType = 'holiday';
         }
-
-        ctx.fillStyle = '#d4a238';
-        ctx.beginPath();
-        ctx.ellipse(cx, cy - 68, 34, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f5ebd6';
-        ctx.beginPath();
-        ctx.arc(cx, cy - 72, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#c0392b';
-        ctx.fillRect(cx - 8, cy - 76, 5, 16);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(cx - 3, cy - 76, 6, 16);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(cx + 3, cy - 76, 5, 16);
-
-        const bookY = cy + 44;
-        ctx.fillStyle = '#f8f3e3';
-        ctx.strokeStyle = '#4a2e16';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(cx, bookY + 8);
-        ctx.quadraticCurveTo(cx - 42, bookY - 4, cx - 84, bookY + 4);
-        ctx.lineTo(cx - 80, bookY + 54);
-        ctx.quadraticCurveTo(cx - 38, bookY + 46, cx, bookY + 58);
-        ctx.quadraticCurveTo(cx + 38, bookY + 46, cx + 80, bookY + 54);
-        ctx.lineTo(cx + 84, bookY + 4);
-        ctx.quadraticCurveTo(cx + 42, bookY - 4, cx, bookY + 8);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        const compX = cx - 42;
-        const compY = bookY + 28;
-        ctx.strokeStyle = '#4a2e16';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(compX, compY, 15, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#d97706';
-        ctx.beginPath();
-        ctx.moveTo(compX, compY - 12);
-        ctx.lineTo(compX + 4, compY);
-        ctx.lineTo(compX, compY + 12);
-        ctx.lineTo(compX - 4, compY);
-        ctx.closePath();
-        ctx.fill();
-
-        const flX = cx + 16;
-        const flY = bookY + 14;
-        ctx.fillStyle = '#c82829';
-        ctx.fillRect(flX, flY, 46, 9);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(flX, flY + 9, 46, 9);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(flX, flY + 18, 46, 9);
-        ctx.fillStyle = '#d4a238';
-        ctx.beginPath();
-        ctx.arc(flX + 23, flY + 13.5, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#6b4423';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(cx + 56, bookY + 54);
-        ctx.quadraticCurveTo(cx + 86, bookY + 18, cx + 104, bookY - 10);
-        ctx.stroke();
-
-        ctx.restore();
-
-        ctx.fillStyle = '#0f2542';
-        ctx.beginPath();
-        ctx.roundRect(116, 432, 280, 62, 18);
-        ctx.fill();
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 38px Cairo, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('خط السير', 256, 464);
-
-        return canvas.toDataURL('image/png');
-      } catch (e) {
-        return '';
-      }
-    }
-
-    function getEmblemPngBytes() {
-      const dataUrl = generatePwaIconDataUrl();
-      if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) return null;
-      const base64 = dataUrl.split(',')[1];
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      return bytes;
-    }
-
-    function applyEmblemToDomImages() {
-      const iconUrl = generatePwaIconDataUrl();
-      if (!iconUrl) return;
-      const headerImg = document.getElementById('headerEmblemImg');
-      if (headerImg) headerImg.src = iconUrl;
-      document.querySelectorAll('.js-emblem-img').forEach(img => {
-        img.src = iconUrl;
+        if (appState.schedules[stage][jan7]) {
+          appState.schedules[stage][jan7].mergedBanner = 'إجازة عيد الميلاد المجيد (7 يناير)';
+          appState.schedules[stage][jan7].mergedType = 'holiday';
+        }
+        if (appState.schedules[stage][jan25]) {
+          appState.schedules[stage][jan25].mergedBanner = 'إجازة عيد الشرطة وثورة 25 يناير (25 يناير)';
+          appState.schedules[stage][jan25].mergedType = 'holiday';
+        }
       });
+      saveState();
+      renderUI();
+      showBanner('تم تطبيق الإجازات الرسمية والأعياد في الجدول.', 'success');
     }
 
-    function isStandaloneApp() {
-      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    }
-
-    function updateInstallButtonVisibility() {
-      const btn = document.getElementById('installAppBtn');
-      if (!btn) return;
-      if (isStandaloneApp()) {
-        btn.classList.add('hidden');
-      } else if (deferredInstallPrompt) {
-        btn.classList.remove('hidden');
+    function loadDecember2026Sample() {
+      if (!isAdminUser()) {
+        showBanner('تحميل النموذج متاح لحساب الأدمن فقط.', 'warning');
+        return;
       }
-    }
+      appState.year = 2026;
+      appState.month = 12;
+      appState.schedules.primary = createEmptyScheduleMap(2026, 12);
+      appState.schedules.prep = createEmptyScheduleMap(2026, 12);
 
-    async function triggerInstallPrompt() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      updateInstallButtonVisibility();
-    }
-
-    function setupDynamicPwaManifestAndWorker() {
-      const iconUrl = generatePwaIconDataUrl();
-      applyEmblemToDomImages();
-      if (iconUrl) {
-        const appleIcon = document.getElementById('appleTouchIconLink');
-        if (appleIcon) appleIcon.href = iconUrl;
+      const pSups = appState.master.primarySupervisors;
+      const pDays = generateWorkdaysForMonth(2026, 12);
+      if (pDays[0] && pSups.length) {
+        pSups.forEach((s, idx) => {
+          appState.schedules.primary[pDays[0].iso].visits[s.id] =
+            appState.master.primarySchools[idx] || 'الادارة';
+        });
+      }
+      if (pDays[2]) {
+        appState.schedules.primary[pDays[2].iso].mergedBanner = 'اجتماع الموجه الأول';
+        appState.schedules.primary[pDays[2].iso].mergedType = 'meeting';
       }
 
-      try {
-        const manifestObj = {
-          name: 'خط السير - توجيه الدراسات الاجتماعية بقنا',
-          short_name: 'خط السير',
-          start_url: '.',
-          display: 'standalone',
-          background_color: '#0f2542',
-          theme_color: '#0f2542',
-          dir: 'rtl',
-          lang: 'ar',
-          icons: iconUrl ? [
-            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ] : []
-        };
-        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
-        const manifestLink = document.getElementById('pwaManifestLink');
-        if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
-      } catch (e) {}
-
-      window.addEventListener('beforeinstallprompt', e => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        updateInstallButtonVisibility();
-      });
-
-      window.addEventListener('appinstalled', () => {
-        deferredInstallPrompt = null;
-        updateInstallButtonVisibility();
-        showBanner('تم تثبيت تطبيق خط السير على الجهاز بنجاح.', 'success');
-      });
-
-      updateInstallButtonVisibility();
-    }
-
-    // تصدير ملف الإكسيل (.xlsx) بصيغة OpenXML
-    function colIndexToLetter(colIdx) {
-      let letters = '';
-      while (colIdx > 0) {
-        const rem = (colIdx - 1) % 26;
-        letters = String.fromCharCode(65 + rem) + letters;
-        colIdx = Math.floor((colIdx - 1) / 26);
+      const sSups = appState.master.prepSupervisors;
+      const sDays = generateWorkdaysForMonth(2026, 12);
+      const allPrepSec = [...(appState.master.prepSchools || []), ...(appState.master.secondarySchools || [])];
+      if (sDays[0] && sSups.length) {
+        sSups.forEach((s, idx) => {
+          appState.schedules.prep[sDays[0].iso].visits[s.id] = allPrepSec[idx] || 'الادارة';
+        });
       }
-      return letters;
+
+      saveState();
+      renderUI();
+      showBanner('تم تحميل نموذج ديسمبر 2026 م.', 'info');
     }
 
+    function clearCurrentStageVisits() {
+      if (!isAdminUser()) {
+        showBanner('تفريغ بيانات المرحلة متاح لحساب الأدمن فقط.', 'warning');
+        return;
+      }
+      if (isMonthLocked()) {
+        showBanner('الشهر مغلق ولا يمكن تفريغه.', 'warning');
+        return;
+      }
+      const stg = appState.activeStage;
+      appState.schedules[stg] = createEmptyScheduleMap(appState.year, appState.month);
+      saveState();
+      renderUI();
+      showBanner('تم تفريغ بيانات المرحلة الحالية.', 'info');
+    }
+
+    // الطباعة في صفحة A4 واحدة منسقة
+    function printSinglePageA4() {
+      const mount = document.getElementById('scheduleSheetMount');
+      if (!mount) {
+        window.print();
+        return;
+      }
+      mount.innerHTML = renderScheduleSheetHTML(appState.activeStage, true);
+      const table = mount.querySelector('.excel-table');
+      if (table) {
+        table.style.transform = '';
+        table.style.transformOrigin = '';
+        table.style.width = '100%';
+        const rect = table.getBoundingClientRect();
+        const targetHeightPx = 740;
+        if (rect.height > targetHeightPx) {
+          const ratio = Math.max(0.76, targetHeightPx / rect.height);
+          table.style.transform = `scale(${ratio.toFixed(3)})`;
+          table.style.transformOrigin = 'top center';
+          table.style.width = `${(100 / ratio).toFixed(2)}%`;
+        }
+      }
+
+      const restoreAfterPrint = () => {
+        if (table) {
+          table.style.transform = '';
+          table.style.transformOrigin = '';
+          table.style.width = '100%';
+        }
+        renderUI();
+        window.removeEventListener('afterprint', restoreAfterPrint);
+      };
+      window.addEventListener('afterprint', restoreAfterPrint);
+      setTimeout(() => window.print(), 60);
+    }
+
+    // تصدير ملف الإكسيل OpenXML (.xlsx) متوافق مع Microsoft Excel
     function xmlEscape(str) {
-      return String(str || '')
+      return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
     }
 
-    function makeInlineCell(colIdx, rowIdx, text, styleIdx) {
-      const ref = `${colIndexToLetter(colIdx)}${rowIdx}`;
-      const escaped = xmlEscape(text);
-      return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t xml:space="preserve">${escaped}</t></is></c>`;
-    }
-
-    function makeRow(rowIdx, heightPt, cellsXml) {
-      return `<row r="${rowIdx}" ht="${heightPt}" customHeight="1">${cellsXml}</row>`;
-    }
-
-    function buildWorksheetXML(stage) {
-      const isPrimary = stage === 'primary';
-      const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
-      const schedule = appState.schedules[stage];
-      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
-      const totalCols = supervisors.length + 1;
-      const lastColLetter = colIndexToLetter(totalCols);
-      const monthName = ARABIC_MONTHS[appState.month];
-      const titleText = isPrimary
-        ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName}  ${appState.year} م`
-        : `خط سير السادة موجهي الدراسات الاجتماعية( المرحلة الإعدادية والثانوية) لشهر ${monthName}  ${appState.year} م`;
-
-      const merges = [];
-      const rowsXml = [];
-      let rowNum = 1;
-
-      const topMergeEnd = isPrimary ? 'B' : 'C';
-      merges.push(`A${rowNum}:${topMergeEnd}${rowNum}`);
-      let r1Cells = makeInlineCell(1, rowNum, `        ${appState.master.directorate} `, 1);
-      for (let c = 2; c <= (isPrimary ? 2 : 3); c++) r1Cells += makeInlineCell(c, rowNum, '', 1);
-      rowsXml.push(makeRow(rowNum, 32, r1Cells));
-      rowNum++;
-
-      merges.push(`A${rowNum}:${topMergeEnd}${rowNum}`);
-      let r2Cells = makeInlineCell(1, rowNum, `         ${appState.master.department}`, 1);
-      for (let c = 2; c <= (isPrimary ? 2 : 3); c++) r2Cells += makeInlineCell(c, rowNum, '', 1);
-      rowsXml.push(makeRow(rowNum, 30, r2Cells));
-      rowNum++;
-
-      merges.push(`A${rowNum}:${lastColLetter}${rowNum}`);
-      let r3Cells = makeInlineCell(1, rowNum, titleText, 2);
-      for (let c = 2; c <= totalCols; c++) r3Cells += makeInlineCell(c, rowNum, '', 2);
-      rowsXml.push(makeRow(rowNum, 36, r3Cells));
-      rowNum++;
-
-      const headerStartRow = rowNum;
-      const headerSpanRows = 3;
-      merges.push(`A${headerStartRow}:A${headerStartRow + headerSpanRows - 1}`);
-
-      let rNameCells = makeInlineCell(1, headerStartRow, 'التاريخ', 3);
-      supervisors.forEach((sup, idx) => {
-        rNameCells += makeInlineCell(idx + 2, headerStartRow, sup.name, 3);
-      });
-      rowsXml.push(makeRow(headerStartRow, 34, rNameCells));
-      rowNum++;
-
-      let rRoleCells = makeInlineCell(1, rowNum, '', 3);
-      supervisors.forEach((sup, idx) => {
-        rRoleCells += makeInlineCell(idx + 2, rowNum, sup.role || '', 4);
-      });
-      rowsXml.push(makeRow(rowNum, 28, rRoleCells));
-      rowNum++;
-
-      let rCodeCells = makeInlineCell(1, rowNum, '', 3);
-      supervisors.forEach((sup, idx) => {
-        rCodeCells += makeInlineCell(idx + 2, rowNum, sup.code || '', 5);
-      });
-      rowsXml.push(makeRow(rowNum, 24, rCodeCells));
-      rowNum++;
-
-      workdays.forEach(wd => {
-        const entry = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
-        if (entry.mergedBanner) {
-          merges.push(`B${rowNum}:${lastColLetter}${rowNum}`);
-          const mergeStyle = entry.mergedType === 'holiday' ? 7 : 6;
-          let mCells = makeInlineCell(1, rowNum, wd.shortLabel, 4);
-          mCells += makeInlineCell(2, rowNum, entry.mergedBanner, mergeStyle);
-          for (let c = 3; c <= totalCols; c++) mCells += makeInlineCell(c, rowNum, '', mergeStyle);
-          rowsXml.push(makeRow(rowNum, 30, mCells));
-        } else {
-          let dCells = makeInlineCell(1, rowNum, wd.shortLabel, 4);
-          supervisors.forEach((sup, idx) => {
-            const v = entry.visits ? entry.visits[sup.id] : null;
-            const txt = v ? (typeof v === 'string' ? v : v.text) : '';
-            dCells += makeInlineCell(idx + 2, rowNum, txt, 4);
-          });
-          rowsXml.push(makeRow(rowNum, 32, dCells));
-        }
-        rowNum++;
-      });
-
-      const signStartRow = rowNum;
-      const signEndRow = rowNum + 1;
-      const signLeftEnd = isPrimary ? 'B' : 'C';
-      merges.push(`A${signStartRow}:${signLeftEnd}${signEndRow}`);
-      const signRightCols = Math.min(2, Math.max(1, totalCols - (isPrimary ? 2 : 3)));
-      const signRightStartCol = totalCols - signRightCols + 1;
-      const signRightStart = colIndexToLetter(signRightStartCol);
-      merges.push(`${signRightStart}${signStartRow}:${lastColLetter}${signEndRow}`);
-
-      for (let sr = signStartRow; sr <= signEndRow; sr++) {
-        let sCells = '';
-        for (let c = 1; c <= totalCols; c++) {
-          let label = '';
-          if (sr === signStartRow && c === 1) label = 'الموجه الاول';
-          if (sr === signStartRow && c === signRightStartCol) label = 'يعتمد مدير عام الادارة';
-          sCells += makeInlineCell(c, sr, label, 3);
-        }
-        rowsXml.push(makeRow(sr, 26, sCells));
+    function colIndexToLetter(colIndex) {
+      let temp = colIndex;
+      let letter = '';
+      while (temp > 0) {
+        const rem = (temp - 1) % 26;
+        letter = String.fromCharCode(65 + rem) + letter;
+        temp = Math.floor((temp - 1) / 26);
       }
-
-      let colsXml = '<cols>';
-      colsXml += '<col min="1" max="1" width="22" customWidth="1"/>';
-      for (let c = 2; c <= totalCols; c++) {
-        colsXml += `<col min="${c}" max="${c}" width="26" customWidth="1"/>`;
-      }
-      colsXml += '</cols>';
-
-      const mergeXml = merges.length
-        ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
-        : '';
-
-      const hasEmblemMedia = Boolean(getEmblemPngBytes());
-      const drawingRelAttr = hasEmblemMedia ? ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"` : '';
-      const drawingTag = hasEmblemMedia ? `<drawing r:id="rIdDrawing1"/>` : '';
-      const lastRowNum = Math.max(1, rowNum - 1);
-
-      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"${drawingRelAttr}>
-  <sheetPr>
-    <pageSetUpPr fitToPage="1"/>
-  </sheetPr>
-  <dimension ref="A1:${lastColLetter}${lastRowNum}"/>
-  <sheetViews>
-    <sheetView rightToLeft="1" workbookViewId="0"/>
-  </sheetViews>
-  <sheetFormatPr defaultRowHeight="26"/>
-  ${colsXml}
-  <sheetData>
-    ${rowsXml.join('\n    ')}
-  </sheetData>
-  ${mergeXml}
-  <pageMargins left="0.35" right="0.35" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
-  <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>
-  ${drawingTag}
-</worksheet>`;
-    }
-
-    function buildWorksheetDrawingAndRels(stage, mediaTarget = '../media/emblem.png') {
-      const isPrimary = stage === 'primary';
-      const colIdx = isPrimary ? 2 : 3;
-      const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <xdr:twoCellAnchor editAs="oneCell">
-    <xdr:from>
-      <xdr:col>${colIdx}</xdr:col>
-      <xdr:colOff>40000</xdr:colOff>
-      <xdr:row>0</xdr:row>
-      <xdr:rowOff>25000</xdr:rowOff>
-    </xdr:from>
-    <xdr:to>
-      <xdr:col>${colIdx}</xdr:col>
-      <xdr:colOff>560000</xdr:colOff>
-      <xdr:row>1</xdr:row>
-      <xdr:rowOff>320000</xdr:rowOff>
-    </xdr:to>
-    <xdr:pic>
-      <xdr:nvPicPr>
-        <xdr:cNvPr id="1025" name="QenaSocialStudiesEmblem"/>
-        <xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>
-      </xdr:nvPicPr>
-      <xdr:blipFill>
-        <a:blip r:embed="rId1"/>
-        <a:stretch><a:fillRect/></a:stretch>
-      </xdr:blipFill>
-      <xdr:spPr>
-        <a:xfrm>
-          <a:off x="0" y="0"/>
-          <a:ext cx="520000" cy="520000"/>
-        </a:xfrm>
-        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-      </xdr:spPr>
-    </xdr:pic>
-    <xdr:clientData/>
-  </xdr:twoCellAnchor>
-</xdr:wsDr>`;
-
-      const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${mediaTarget}"/>
-</Relationships>`;
-
-      return { drawingXml, relsXml };
-    }
-
-    function buildWorksheetRels(drawingTarget = '../drawings/drawing1.xml') {
-      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rIdDrawing1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="${drawingTarget}"/>
-</Relationships>`;
+      return letter;
     }
 
     function crc32(bytes) {
@@ -3091,7 +2505,8 @@
       for (let i = 0; i < bytes.length; i++) {
         crc ^= bytes[i];
         for (let j = 0; j < 8; j++) {
-          crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+          const mask = -(crc & 1);
+          crc = (crc >>> 1) ^ (0xedb88320 & mask);
         }
       }
       return (crc ^ 0xffffffff) >>> 0;
@@ -3105,8 +2520,9 @@
 
       entries.forEach(entry => {
         const nameBytes = encoder.encode(entry.name);
-        const dataBytes = entry.data instanceof Uint8Array ? entry.data : encoder.encode(entry.data);
+        const dataBytes = entry.data instanceof Uint8Array ? entry.data : encoder.encode(String(entry.data));
         const checksum = crc32(dataBytes);
+        const size = dataBytes.length;
 
         const localHeader = new Uint8Array(30 + nameBytes.length);
         const lhView = new DataView(localHeader.buffer);
@@ -3117,8 +2533,8 @@
         lhView.setUint16(10, 0, true);
         lhView.setUint16(12, 0, true);
         lhView.setUint32(14, checksum, true);
-        lhView.setUint32(18, dataBytes.length, true);
-        lhView.setUint32(22, dataBytes.length, true);
+        lhView.setUint32(18, size, true);
+        lhView.setUint32(22, size, true);
         lhView.setUint16(26, nameBytes.length, true);
         lhView.setUint16(28, 0, true);
         localHeader.set(nameBytes, 30);
@@ -3135,8 +2551,8 @@
         chView.setUint16(12, 0, true);
         chView.setUint16(14, 0, true);
         chView.setUint32(16, checksum, true);
-        chView.setUint32(20, dataBytes.length, true);
-        chView.setUint32(24, dataBytes.length, true);
+        chView.setUint32(20, size, true);
+        chView.setUint32(24, size, true);
         chView.setUint16(28, nameBytes.length, true);
         chView.setUint16(30, 0, true);
         chView.setUint16(32, 0, true);
@@ -3147,10 +2563,10 @@
         centralHeader.set(nameBytes, 46);
 
         centralParts.push(centralHeader);
-        offset += localHeader.length + dataBytes.length;
+        offset += localHeader.length + size;
       });
 
-      const centralSize = centralParts.reduce((acc, p) => acc + p.length, 0);
+      const centralDirSize = centralParts.reduce((acc, part) => acc + part.length, 0);
       const eocd = new Uint8Array(22);
       const eocdView = new DataView(eocd.buffer);
       eocdView.setUint32(0, 0x06054b50, true);
@@ -3158,32 +2574,209 @@
       eocdView.setUint16(6, 0, true);
       eocdView.setUint16(8, entries.length, true);
       eocdView.setUint16(10, entries.length, true);
-      eocdView.setUint32(12, centralSize, true);
+      eocdView.setUint32(12, centralDirSize, true);
       eocdView.setUint32(16, offset, true);
       eocdView.setUint16(20, 0, true);
 
-      return new Blob([...localParts, ...centralParts, eocd], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      const totalLength = offset + centralDirSize + eocd.length;
+      const out = new Uint8Array(totalLength);
+      let cursor = 0;
+      [...localParts, ...centralParts, eocd].forEach(part => {
+        out.set(part, cursor);
+        cursor += part.length;
       });
+      return out;
+    }
+
+    function getEmblemPngBytes() {
+      try {
+        const dataUrl = getEmblemDataUrl();
+        if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) return null;
+        const base64 = dataUrl.split(',')[1];
+        const binStr = atob(base64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        return bytes;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function makeInlineCell(colIndex, rowIndex, text, styleId = 0) {
+      const ref = `${colIndexToLetter(colIndex)}${rowIndex}`;
+      return `<c r="${ref}" s="${styleId}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(text)}</t></is></c>`;
+    }
+
+    function makeRow(rowIndex, heightPt, cellsXml) {
+      return `<row r="${rowIndex}" ht="${heightPt}" customHeight="1">${cellsXml}</row>`;
+    }
+
+    function buildWorksheetXML(stage, hasDrawingMedia) {
+      const isPrimary = stage === 'primary';
+      const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
+      const schedule = appState.schedules[stage] || {};
+      const workdays = generateWorkdaysForMonth(appState.year, appState.month);
+      const totalCols = Math.max(4, supervisors.length + 1);
+      const lastColLetter = colIndexToLetter(totalCols);
+      const monthName = ARABIC_MONTHS[appState.month] || '';
+      const titleText = isPrimary
+        ? `خط سير السادة موجهي الدراسات الاجتماعية (المرحلة الابتدائية) لشهر ${monthName} ${appState.year} م`
+        : `خط سير السادة موجهي الدراسات الاجتماعية(المرحلة الإعدادية والثانوية) لشهر ${monthName} ${appState.year} م`;
+
+      const merges = [];
+      const rowsXml = [];
+
+      merges.push(`A1:${lastColLetter}1`);
+      let r1Cells = makeInlineCell(1, 1, appState.master.directorate, 1);
+      for (let c = 2; c <= totalCols; c++) {
+        r1Cells += makeInlineCell(c, 1, '', 1);
+      }
+      rowsXml.push(makeRow(1, 30, r1Cells));
+
+      merges.push(`A2:${lastColLetter}2`);
+      let r2Cells = makeInlineCell(1, 2, appState.master.department, 1);
+      for (let c = 2; c <= totalCols; c++) {
+        r2Cells += makeInlineCell(c, 2, '', 1);
+      }
+      rowsXml.push(makeRow(2, 30, r2Cells));
+
+      merges.push(`A3:${lastColLetter}3`);
+      let r3Cells = makeInlineCell(1, 3, titleText, 2);
+      for (let c = 2; c <= totalCols; c++) r3Cells += makeInlineCell(c, 3, '', 2);
+      rowsXml.push(makeRow(3, 28, r3Cells));
+
+      merges.push(`A4:A5`);
+      let r4Cells = makeInlineCell(1, 4, 'التاريخ', 3);
+      supervisors.forEach((s, idx) => {
+        r4Cells += makeInlineCell(idx + 2, 4, s.name, 3);
+      });
+      for (let c = supervisors.length + 2; c <= totalCols; c++) r4Cells += makeInlineCell(c, 4, '', 3);
+      rowsXml.push(makeRow(4, 24, r4Cells));
+
+      let r5Cells = makeInlineCell(1, 5, '', 3);
+      supervisors.forEach((s, idx) => {
+        r5Cells += makeInlineCell(idx + 2, 5, s.role || '', 4);
+      });
+      for (let c = supervisors.length + 2; c <= totalCols; c++) r5Cells += makeInlineCell(c, 5, '', 4);
+      rowsXml.push(makeRow(5, 22, r5Cells));
+
+      let r6Cells = makeInlineCell(1, 6, 'رقم البصمة', 3);
+      supervisors.forEach((s, idx) => {
+        r6Cells += makeInlineCell(idx + 2, 6, s.code || '', 3);
+      });
+      for (let c = supervisors.length + 2; c <= totalCols; c++) r6Cells += makeInlineCell(c, 6, '', 3);
+      rowsXml.push(makeRow(6, 22, r6Cells));
+
+      let currentRow = 7;
+      workdays.forEach(wd => {
+        const dayObj = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
+        if (dayObj.mergedBanner) {
+          merges.push(`B${currentRow}:${lastColLetter}${currentRow}`);
+          const bannerStyle = dayObj.mergedType === 'holiday' ? 6 : 5;
+          let rowCells = makeInlineCell(1, currentRow, wd.shortLabel, 4) + makeInlineCell(2, currentRow, dayObj.mergedBanner, bannerStyle);
+          for (let c = 3; c <= totalCols; c++) rowCells += makeInlineCell(c, currentRow, '', bannerStyle);
+          rowsXml.push(makeRow(currentRow, 22, rowCells));
+        } else {
+          let rowCells = makeInlineCell(1, currentRow, wd.shortLabel, 4);
+          supervisors.forEach((s, idx) => {
+            const val = (dayObj.visits && dayObj.visits[s.id]) || '—';
+            rowCells += makeInlineCell(idx + 2, currentRow, val, 4);
+          });
+          for (let c = supervisors.length + 2; c <= totalCols; c++) rowCells += makeInlineCell(c, currentRow, '—', 4);
+          rowsXml.push(makeRow(currentRow, 20, rowCells));
+        }
+        currentRow++;
+      });
+
+      merges.push(`A${currentRow}:B${currentRow}`);
+      let signCells = makeInlineCell(1, currentRow, 'يعتمد مدير عام الادارة', 3) + makeInlineCell(2, currentRow, '', 3);
+      for (let c = 3; c < totalCols; c++) signCells += makeInlineCell(c, currentRow, '', 4);
+      signCells += makeInlineCell(totalCols, currentRow, 'الموجه الاول', 3);
+      rowsXml.push(makeRow(currentRow, 28, signCells));
+
+      const colsXml = `<cols>` +
+        Array.from({ length: totalCols }, (_, i) => {
+          const idx = i + 1;
+          const w = idx === 1 ? 18 : 22;
+          return `<col min="${idx}" max="${idx}" width="${w}" customWidth="1"/>`;
+        }).join('') +
+        `</cols>`;
+
+      const mergeXml = merges.length
+        ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
+        : '';
+
+      const drawingXml = hasDrawingMedia ? `<drawing r:id="rId1"/>` : '';
+
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheetViews>
+    <sheetView rightToLeft="1" showGridLines="1" workbookViewId="0"/>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="20"/>
+  ${colsXml}
+  <sheetData>${rowsXml.join('')}</sheetData>
+  ${mergeXml}
+  <pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
+  <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>
+  ${drawingXml}
+</worksheet>`;
+    }
+
+    function buildWorksheetDrawingXml(colIdx) {
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <xdr:twoCellAnchor editAs="oneCell">
+    <xdr:from>
+      <xdr:col>${colIdx}</xdr:col>
+      <xdr:colOff>60000</xdr:colOff>
+      <xdr:row>0</xdr:row>
+      <xdr:rowOff>30000</xdr:rowOff>
+    </xdr:from>
+    <xdr:to>
+      <xdr:col>${colIdx}</xdr:col>
+      <xdr:colOff>460000</xdr:colOff>
+      <xdr:row>1</xdr:row>
+      <xdr:rowOff>260000</xdr:rowOff>
+    </xdr:to>
+    <xdr:pic>
+      <xdr:nvPicPr>
+        <xdr:cNvPr id="2" name="Emblem"/>
+        <xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>
+      </xdr:nvPicPr>
+      <xdr:blipFill>
+        <a:blip r:embed="rId1"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </xdr:blipFill>
+      <xdr:spPr>
+        <a:xfrm><a:off x="0" y="0"/><a:ext cx="400000" cy="400000"/></a:xfrm>
+        <a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>
+      </xdr:spPr>
+    </xdr:pic>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+</xdr:wsDr>`;
     }
 
     function exportToExcelOpenXML() {
       try {
         const encoder = new TextEncoder();
-        const emblemPngBytes = getEmblemPngBytes();
-        const hasEmblem = Boolean(emblemPngBytes);
+        const emblemBytes = getEmblemPngBytes();
+        const hasEmblem = Boolean(emblemBytes);
 
         const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
-  ${hasEmblem ? '<Default Extension="png" ContentType="image/png"/>' : ''}
+  ${hasEmblem ? `<Default Extension="png" ContentType="image/png"/>` : ''}
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  ${hasEmblem ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-package.drawing+xml"/>' : ''}
-  ${hasEmblem ? '<Override PartName="/xl/drawings/drawing2.xml" ContentType="application/vnd.openxmlformats-package.drawing+xml"/>' : ''}
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  ${hasEmblem ? `<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : ''}
+  ${hasEmblem ? `<Override PartName="/xl/drawings/drawing2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : ''}
 </Types>`;
 
         const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -3193,10 +2786,15 @@
 
         const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <workbookPr/>
+  <bookViews>
+    <workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="14000" activeTab="0"/>
+  </bookViews>
   <sheets>
     <sheet name="موجهي الابتدائي" sheetId="1" r:id="rId1"/>
-    <sheet name="موجهي الاعدادي" sheetId="2" r:id="rId2"/>
+    <sheet name="موجهي الاعدادي والثانوي" sheetId="2" r:id="rId2"/>
   </sheets>
+  <calcPr calcId="0"/>
 </workbook>`;
 
         const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -3209,46 +2807,42 @@
         const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <fonts count="4">
-    <font><sz val="11"/><name val="Arial"/></font>
-    <font><b/><sz val="13"/><color rgb="FF0F2542"/><name val="Arial"/></font>
-    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
-    <font><b/><sz val="11"/><color rgb="FF0F2542"/><name val="Arial"/></font>
+    <font><sz val="10"/><name val="Arial"/><family val="2"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F2542"/><name val="Arial"/><family val="2"/></font>
+    <font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Arial"/><family val="2"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0F2542"/><name val="Arial"/><family val="2"/></font>
   </fonts>
   <fills count="6">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF0F2542"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFE0F2FE"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F2542"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE0F2FE"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill>
   </fills>
   <borders count="2">
-    <border><left/><right/><top/><bottom/></border>
+    <border><left/><right/><top/><bottom/><diagonal/></border>
     <border>
       <left style="thin"><color rgb="FF334155"/></left>
       <right style="thin"><color rgb="FF334155"/></right>
       <top style="thin"><color rgb="FF334155"/></top>
       <bottom style="thin"><color rgb="FF334155"/></bottom>
+      <diagonal/>
     </border>
   </borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="8">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
+  <cellStyleXfs count="1">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+  </cellStyleXfs>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
   </cellXfs>
-  <cellStyles count="1">
-    <cellStyle name="Normal" xfId="0" builtinId="0"/>
-  </cellStyles>
 </styleSheet>`;
-
-        const sheet1Xml = buildWorksheetXML('primary');
-        const sheet2Xml = buildWorksheetXML('prep');
 
         const zipEntries = [
           { name: '[Content_Types].xml', data: encoder.encode(contentTypesXml) },
@@ -3256,112 +2850,108 @@
           { name: 'xl/workbook.xml', data: encoder.encode(workbookXml) },
           { name: 'xl/_rels/workbook.xml.rels', data: encoder.encode(workbookRelsXml) },
           { name: 'xl/styles.xml', data: encoder.encode(stylesXml) },
-          { name: 'xl/worksheets/sheet1.xml', data: encoder.encode(sheet1Xml) },
-          { name: 'xl/worksheets/sheet2.xml', data: encoder.encode(sheet2Xml) }
+          { name: 'xl/worksheets/sheet1.xml', data: encoder.encode(buildWorksheetXML('primary', hasEmblem)) },
+          { name: 'xl/worksheets/sheet2.xml', data: encoder.encode(buildWorksheetXML('prep', hasEmblem)) }
         ];
 
         if (hasEmblem) {
-          const primaryDrawing = buildWorksheetDrawingAndRels('primary', '../media/emblem.png');
-          const prepDrawing = buildWorksheetDrawingAndRels('prep', '../media/emblem.png');
+          const drawingRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/emblem.png"/>
+</Relationships>`;
+
+          const sheet1RelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
+</Relationships>`;
+
+          const sheet2RelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing2.xml"/>
+</Relationships>`;
+
           zipEntries.push(
-            { name: 'xl/media/emblem.png', data: emblemPngBytes },
-            { name: 'xl/drawings/drawing1.xml', data: encoder.encode(primaryDrawing.drawingXml) },
-            { name: 'xl/drawings/_rels/drawing1.xml.rels', data: encoder.encode(primaryDrawing.relsXml) },
-            { name: 'xl/drawings/drawing2.xml', data: encoder.encode(prepDrawing.drawingXml) },
-            { name: 'xl/drawings/_rels/drawing2.xml.rels', data: encoder.encode(prepDrawing.relsXml) },
-            { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: encoder.encode(buildWorksheetRels('../drawings/drawing1.xml')) },
-            { name: 'xl/worksheets/_rels/sheet2.xml.rels', data: encoder.encode(buildWorksheetRels('../drawings/drawing2.xml')) }
+            { name: 'xl/media/emblem.png', data: emblemBytes },
+            { name: 'xl/drawings/drawing1.xml', data: encoder.encode(buildWorksheetDrawingXml(1)) },
+            { name: 'xl/drawings/drawing2.xml', data: encoder.encode(buildWorksheetDrawingXml(1)) },
+            { name: 'xl/drawings/_rels/drawing1.xml.rels', data: encoder.encode(drawingRelsXml) },
+            { name: 'xl/drawings/_rels/drawing2.xml.rels', data: encoder.encode(drawingRelsXml) },
+            { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: encoder.encode(sheet1RelsXml) },
+            { name: 'xl/worksheets/_rels/sheet2.xml.rels', data: encoder.encode(sheet2RelsXml) }
           );
         }
 
-        const zipBlob = buildZipArchive(zipEntries);
-        const url = URL.createObjectURL(zipBlob);
+        const zipBytes = buildZipArchive(zipEntries);
+        const blob = new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
+        const monthName = ARABIC_MONTHS[appState.month] || appState.month;
         a.href = url;
-        a.download = `خط سير السادة الموجهين ${ARABIC_MONTHS[appState.month]} ${appState.year}.xlsx`;
+        a.download = `خط سير السادة الموجهين - ${monthName} ${appState.year} م.xlsx`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
         showBanner('تم تصدير ملف الإكسيل (.xlsx) بنجاح.', 'success');
       } catch (err) {
-        console.error('Export error:', err);
-        showBanner('حدث خطأ أثناء تصدير ملف الإكسيل.', 'warning');
+        showBanner('تعذر تصدير ملف الإكسيل، يرجى المحاولة مرة أخرى.', 'warning');
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      loadState();
-      loadAuthSession();
-      setupDynamicPwaManifestAndWorker();
-      renderUI();
-    });
+    // تهيئة التطبيق والتحميل الأولي
+    appState = loadStateFromLocal();
+    loadAuthSession();
+    renderUI();
   </script>
+
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    async function initCloudStorage() {
-      try {
-        const config = (typeof __firebase_config !== 'undefined' && __firebase_config)
-          ? JSON.parse(__firebase_config)
-          : USER_FIREBASE_CONFIG;
-        const appId = (typeof __app_id !== 'undefined' && __app_id)
-          ? __app_id
-          : (config.projectId || 'khateelsire');
+    try {
+      const fbApp = initializeApp(USER_FIREBASE_CONFIG);
+      const db = getFirestore(fbApp);
+      const docRef = doc(db, 'routing_schedules', CLOUD_DOC_ID);
 
-        const fbApp = initializeApp(config, 'qena-routing-cloud-app');
-        const auth = getAuth(fbApp);
-        const db = getFirestore(fbApp);
+      cloudBridge.save = async (stateObj) => {
+        await setDoc(docRef, {
+          payload: JSON.stringify(stateObj),
+          updatedAt: Date.now()
+        }, { merge: true });
+      };
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        const currentUser = auth.currentUser;
-        if (!currentUser) {
-          updateCloudSyncBadge('وضع محلي فقط', 'offline');
-          return;
-        }
-
-        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'routing_schedules', CLOUD_DOC_ID);
-
-        cloudBridge.save = async (payload) => {
-          if (!auth.currentUser) return;
-          await setDoc(docRef, payload, { merge: true });
-        };
-
-        const initialSnap = await getDoc(docRef);
-        if (initialSnap.exists()) {
-          applyRemoteCloudState(initialSnap.data());
-        } else if (localStorage.getItem(STORAGE_KEY)) {
-          scheduleCloudSave();
-        }
-
-        onSnapshot(
-          docRef,
-          (snapshot) => {
-            if (snapshot.exists()) {
-              applyRemoteCloudState(snapshot.data());
-            }
-          },
-          (err) => {
-            console.error('Firestore listener error:', err);
-            updateCloudSyncBadge('محفوظ محلياً (تعذر الاتصال السحابي)', 'offline');
+      cloudBridge.subscribe = () => {
+        onSnapshot(docRef, (snap) => {
+          if (!snap.exists()) {
+            cloudBridge.save(appState).catch(() => {});
+            return;
           }
-        );
+          const data = snap.data() || {};
+          if (!data.payload) return;
+          try {
+            const parsedCloud = JSON.parse(data.payload);
+            const normalized = normalizeState(parsedCloud);
+            isApplyingCloudUpdate = true;
+            appState = normalized;
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {}
+            renderUI();
+            updateSyncBadge('حفظ تلقائي + سحابي نشط', 'ok');
+          } catch (e) {
+            updateSyncBadge('محفوظ محلياً', 'offline');
+          } finally {
+            isApplyingCloudUpdate = false;
+          }
+        }, () => {
+          updateSyncBadge('محفوظ محلياً (وضع عدم الاتصال)', 'offline');
+        });
+      };
 
-        updateCloudSyncBadge('متصل ومزامن سحابياً', 'active');
-      } catch (err) {
-        console.error('Firebase init error:', err);
-        updateCloudSyncBadge('محفوظ محلياً (بدون اتصال سحابي)', 'offline');
-      }
+      cloudBridge.subscribe();
+    } catch (err) {
+      updateSyncBadge('محفوظ محلياً', 'offline');
     }
-
-    initCloudStorage();
   </script>
 </body>
 </html>
