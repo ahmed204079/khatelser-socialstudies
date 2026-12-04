@@ -252,13 +252,13 @@
           </div>
           <span id="monthLockStatusBadge" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/25 border border-rose-400/50 text-rose-200 text-xs font-extrabold">
             <span>🔒</span>
-            <span>الشهر معتمد ومغلق</span>
+            <span>الشهر مغلق نهائياً (للقراءة فقط)</span>
           </span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <button id="adminMonthLockBtn" type="button" onclick="toggleMonthLock()" class="hidden px-3 py-1.5 rounded-xl text-xs font-extrabold transition border">
-            🔒 اعتماد وإغلاق الشهر
+            🔒 إغلاق نهائي للشهر
           </button>
           <button id="changeMyPasswordBtn" type="button" onclick="openChangePasswordModal()" class="hidden bg-sky-500/25 hover:bg-sky-500/35 text-sky-100 border border-sky-400/40 px-3 py-1.5 rounded-xl text-xs font-extrabold transition">
             🔑 تغيير كلمة المرور
@@ -274,7 +274,7 @@
       </div>
 
       <!-- شريط التحكم بالشهر والأدوات -->
-      <div class="mt-3 pt-3 border-t border-white/15 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div id="monthControlBar" class="mt-3 pt-3 border-t border-white/15 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
           <label class="text-xs sm:text-sm font-bold text-amber-200">الشهر المستهدف:</label>
           <select id="monthSelect" onchange="handleMonthYearChange()" class="bg-navy-800 text-white border border-white/25 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
@@ -332,11 +332,11 @@
         </div>
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
           <div class="font-extrabold text-navy-900 mb-1">2. صلاحيات الأدمن (الموجه الأول)</div>
-          <p>يمتلك حساب الأدمن صلاحية التعديل في كافة الخلايا، دمج الأيام للاجتماعات والأعياد، تعديل كلمات مرور جميع الموجهين، وإغلاق الشهر بعد الاعتماد.</p>
+          <p>يمتلك حساب الأدمن صلاحية التعديل في كافة الخلايا، دمج الأيام للاجتماعات والأعياد، تعديل كلمات مرور جميع الموجهين، وإغلاق الشهر نهائياً بعد الاعتماد.</p>
         </div>
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
           <div class="font-extrabold text-navy-900 mb-1">3. تنبيه تعارض المدارس والطباعة</div>
-          <p>ينبهك النظام تلقائياً إذا كانت المدرسة المختارة مسجلة لموجه آخر في نفس اليوم، وتُحفظ التعديلات تلقائياً محلياً وسحابياً.</p>
+          <p>ينبهك النظام تلقائياً إذا كانت المدرسة المختارة مسجلة لموجه آخر في نفس اليوم، وتُحفظ التعديلات تلقائياً لكل شهر محلياً وسحابياً.</p>
         </div>
       </div>
     </section>
@@ -416,7 +416,7 @@
         </div>
 
         <div id="loginAdminNoteBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 font-bold">
-          حساب الأدمن (الموجه الأول) يمنحك صلاحية كاملة لتعديل كافة الأعمدة، دمج الأيام، إغلاق الشهر، وتعديل كلمات مرور الموجهين.
+          حساب الأدمن (الموجه الأول) يمنحك صلاحية كاملة لتعديل كافة الأعمدة، دمج الأيام، إغلاق الشهر نهائياً، وتعديل كلمات مرور الموجهين.
         </div>
 
         <div class="space-y-1.5">
@@ -947,6 +947,45 @@
       };
     }
 
+    function mergeMasterWithDefaults(rawMaster) {
+      const def = createDefaultMasterData();
+      if (!rawMaster || typeof rawMaster !== 'object') return def;
+
+      const normalizeSups = (list, fallbackList, prefix) => {
+        if (!Array.isArray(list) || !list.length) return fallbackList;
+        return list.map((item, idx) => {
+          const fb = fallbackList[idx] || {};
+          const code = String(item && item.code !== undefined ? item.code : (fb.code || '')).trim();
+          const pwd = String(item && item.password !== undefined ? item.password : (code || fb.password || '1234')).trim();
+          return {
+            id: (item && item.id) || fb.id || `${prefix}${idx + 1}`,
+            name: String((item && item.name) || fb.name || `موجه ${idx + 1}`).trim(),
+            role: String((item && item.role !== undefined ? item.role : fb.role) || '').trim(),
+            code,
+            password: pwd || code || '1234'
+          };
+        });
+      };
+
+      const normalizeList = (arr, fallbackArr) => {
+        if (!Array.isArray(arr)) return [...fallbackArr];
+        return arr.map(x => String(x || '').trim()).filter(Boolean);
+      };
+
+      return {
+        directorate: String(rawMaster.directorate || def.directorate).trim(),
+        department: String(rawMaster.department || def.department).trim(),
+        directorateLogo: typeof rawMaster.directorateLogo === 'string' ? rawMaster.directorateLogo : '',
+        departmentLogo: typeof rawMaster.departmentLogo === 'string' ? rawMaster.departmentLogo : '',
+        adminPassword: String(rawMaster.adminPassword || def.adminPassword).trim() || def.adminPassword,
+        primarySupervisors: normalizeSups(rawMaster.primarySupervisors, def.primarySupervisors, 'p'),
+        prepSupervisors: normalizeSups(rawMaster.prepSupervisors, def.prepSupervisors, 's'),
+        primarySchools: normalizeList(rawMaster.primarySchools, def.primarySchools),
+        prepSchools: normalizeList(rawMaster.prepSchools, def.prepSchools),
+        secondarySchools: normalizeList(rawMaster.secondarySchools, def.secondarySchools)
+      };
+    }
+
     function generateWorkdaysForMonth(year, month) {
       const days = [];
       const daysInMonth = new Date(year, month, 0).getDate();
@@ -981,9 +1020,20 @@
       return map;
     }
 
+    function getMonthKey(year, month) {
+      return `${Number(year)}-${String(Number(month)).padStart(2, '0')}`;
+    }
+
+    function getCurrentMonthKey() {
+      return getMonthKey(appState.year, appState.month);
+    }
+
     function createInitialState() {
       const year = 2027;
       const month = 1;
+      const primaryMap = createEmptyScheduleMap(year, month);
+      const prepMap = createEmptyScheduleMap(year, month);
+      const monthKey = getMonthKey(year, month);
       return {
         year,
         month,
@@ -992,9 +1042,100 @@
         lastSavedAt: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
         master: createDefaultMasterData(),
         schedules: {
-          primary: createEmptyScheduleMap(year, month),
-          prep: createEmptyScheduleMap(year, month)
+          primary: primaryMap,
+          prep: prepMap
+        },
+        monthlyArchives: {
+          [monthKey]: {
+            primary: primaryMap,
+            prep: prepMap
+          }
         }
+      };
+    }
+
+    function normalizeState(raw) {
+      const base = createInitialState();
+      if (!raw || typeof raw !== 'object') return base;
+      const year = Number(raw.year) || base.year;
+      const month = Number(raw.month) || base.month;
+      const master = mergeMasterWithDefaults(raw.master);
+
+      const ensureSchedule = (sourceStageMap) => {
+        const emptyMap = createEmptyScheduleMap(year, month);
+        const rawStageMap = sourceStageMap || {};
+        Object.keys(emptyMap).forEach(iso => {
+          const dayEntry = rawStageMap[iso];
+          if (dayEntry && typeof dayEntry === 'object') {
+            emptyMap[iso] = {
+              mergedBanner: dayEntry.mergedBanner || null,
+              mergedType: dayEntry.mergedType || null,
+              visits: typeof dayEntry.visits === 'object' && dayEntry.visits !== null ? { ...dayEntry.visits } : {}
+            };
+          }
+        });
+        return emptyMap;
+      };
+
+      const activeKey = getMonthKey(year, month);
+      const rawArchives = typeof raw.monthlyArchives === 'object' && raw.monthlyArchives !== null ? raw.monthlyArchives : {};
+      const monthlyArchives = {};
+
+      Object.keys(rawArchives).forEach(k => {
+        const parts = String(k).split('-');
+        const ay = Number(parts[0]) || year;
+        const am = Number(parts[1]) || month;
+        const entry = rawArchives[k] || {};
+        const pEmpty = createEmptyScheduleMap(ay, am);
+        const sEmpty = createEmptyScheduleMap(ay, am);
+        Object.keys(pEmpty).forEach(iso => {
+          const d = entry.primary && entry.primary[iso];
+          if (d && typeof d === 'object') {
+            pEmpty[iso] = {
+              mergedBanner: d.mergedBanner || null,
+              mergedType: d.mergedType || null,
+              visits: typeof d.visits === 'object' && d.visits !== null ? { ...d.visits } : {}
+            };
+          }
+        });
+        Object.keys(sEmpty).forEach(iso => {
+          const d = entry.prep && entry.prep[iso];
+          if (d && typeof d === 'object') {
+            sEmpty[iso] = {
+              mergedBanner: d.mergedBanner || null,
+              mergedType: d.mergedType || null,
+              visits: typeof d.visits === 'object' && d.visits !== null ? { ...d.visits } : {}
+            };
+          }
+        });
+        monthlyArchives[k] = { primary: pEmpty, prep: sEmpty };
+      });
+
+      const activeArchiveEntry = monthlyArchives[activeKey];
+      const primaryMap = ensureSchedule(
+        (activeArchiveEntry && activeArchiveEntry.primary) || (raw.schedules && raw.schedules.primary)
+      );
+      const prepMap = ensureSchedule(
+        (activeArchiveEntry && activeArchiveEntry.prep) || (raw.schedules && raw.schedules.prep)
+      );
+
+      monthlyArchives[activeKey] = {
+        primary: primaryMap,
+        prep: prepMap
+      };
+
+      return {
+        year,
+        month,
+        activeStage: raw.activeStage === 'prep' ? 'prep' : 'primary',
+        lockedMonths: typeof raw.lockedMonths === 'object' && raw.lockedMonths !== null ? { ...raw.lockedMonths } : {},
+        lastSavedAt: raw.lastSavedAt || base.lastSavedAt,
+        master,
+        schedules: {
+          primary: primaryMap,
+          prep: prepMap
+        },
+        monthlyArchives
       };
     }
 
@@ -1006,41 +1147,26 @@
       name: 'زائر (وضع العرض)'
     };
     let loginAccountType = 'supervisor';
+    let pendingCellAfterLogin = null;
     let deferredInstallPrompt = null;
-    let isApplyingCloudUpdate = false;
     let cloudSyncTimer = null;
-    let cloudBridge = {
+    let isApplyingCloudUpdate = false;
+    const cloudBridge = {
       save: async () => {},
       subscribe: () => {}
     };
+
     let modalContext = {
       stage: 'primary',
       dateIso: '',
       supervisorId: '',
       schoolListType: 'primary'
     };
-    let pendingCellAfterLogin = null;
 
-    function getCurrentMonthKey() {
-      return `${appState.year}-${String(appState.month).padStart(2, '0')}`;
-    }
-
-    function isMonthLocked(year = appState.year, month = appState.month) {
-      const key = `${year}-${String(month).padStart(2, '0')}`;
-      return Boolean(appState.lockedMonths && appState.lockedMonths[key]);
-    }
-
-    function isAdminUser() {
-      return currentAuthSession.role === 'admin';
-    }
-
-    function canEditSupervisorCell(stage, supervisorId) {
-      if (isMonthLocked()) return false;
-      if (currentAuthSession.role === 'admin') return true;
-      if (currentAuthSession.role === 'supervisor') {
-        return currentAuthSession.stage === stage && currentAuthSession.supervisorId === supervisorId;
-      }
-      return false;
+    function saveAuthSession() {
+      try {
+        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentAuthSession));
+      } catch (e) {}
     }
 
     function loadAuthSession() {
@@ -1067,101 +1193,51 @@
       }
     }
 
-    function saveAuthSession() {
-      try {
-        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentAuthSession));
-      } catch (e) {}
-    }
-
-    function mergeMasterWithDefaults(incomingMaster) {
-      const defaults = createDefaultMasterData();
-      const src = incomingMaster || {};
-
-      const mergeSupList = (incomingList, defaultList) => {
-        const arr = Array.isArray(incomingList) && incomingList.length ? incomingList : defaultList;
-        return arr.map((item, idx) => {
-          const fb = defaultList[idx] || {};
-          const code = String((item && item.code) || fb.code || '').trim();
-          const pwd = String((item && item.password) || code || fb.password || '1234').trim();
-          return {
-            id: (item && item.id) || fb.id || `sup_${idx + 1}`,
-            name: String((item && item.name) || fb.name || '').trim(),
-            role: String((item && item.role) || fb.role || '').trim(),
-            code,
-            password: pwd
-          };
-        });
-      };
-
-      const hasExplicitThreeLists =
-        Array.isArray(src.primarySchools) ||
-        Array.isArray(src.prepSchools) ||
-        Array.isArray(src.secondarySchools);
-
-      let primarySchools = Array.isArray(src.primarySchools) && src.primarySchools.length
-        ? src.primarySchools
-        : defaults.primarySchools;
-      let prepSchools = Array.isArray(src.prepSchools) ? src.prepSchools : [];
-      let secondarySchools = Array.isArray(src.secondarySchools) ? src.secondarySchools : [];
-
-      if (!hasExplicitThreeLists) {
-        const combined = Array.isArray(src.schools) && src.schools.length ? src.schools : DEFAULT_PREP_SCHOOLS;
-        prepSchools = combined.filter(sc => !isSecondarySchoolName(sc));
-        secondarySchools = combined.filter(sc => isSecondarySchoolName(sc));
-      } else if (!prepSchools.length && !secondarySchools.length) {
-        prepSchools = defaults.prepSchools;
-        secondarySchools = defaults.secondarySchools;
+    function ensureMonthArchiveEntry(year, month) {
+      const key = getMonthKey(year, month);
+      if (!appState.monthlyArchives || typeof appState.monthlyArchives !== 'object') {
+        appState.monthlyArchives = {};
       }
+      if (!appState.monthlyArchives[key]) {
+        appState.monthlyArchives[key] = {
+          primary: createEmptyScheduleMap(year, month),
+          prep: createEmptyScheduleMap(year, month)
+        };
+      }
+      return appState.monthlyArchives[key];
+    }
 
-      return {
-        directorate: String(src.directorate || defaults.directorate).trim(),
-        department: String(src.department || defaults.department).trim(),
-        directorateLogo: typeof src.directorateLogo === 'string' ? src.directorateLogo : '',
-        departmentLogo: typeof src.departmentLogo === 'string' ? src.departmentLogo : '',
-        adminPassword: String(src.adminPassword || defaults.adminPassword).trim() || 'admin123',
-        primarySupervisors: mergeSupList(src.primarySupervisors, defaults.primarySupervisors),
-        prepSupervisors: mergeSupList(src.prepSupervisors, defaults.prepSupervisors),
-        primarySchools: primarySchools.map(s => String(s || '').trim()).filter(Boolean),
-        prepSchools: prepSchools.map(s => String(s || '').trim()).filter(Boolean),
-        secondarySchools: secondarySchools.map(s => String(s || '').trim()).filter(Boolean)
+    function syncActiveSchedulesToArchive() {
+      const key = getCurrentMonthKey();
+      if (!appState.monthlyArchives || typeof appState.monthlyArchives !== 'object') {
+        appState.monthlyArchives = {};
+      }
+      appState.monthlyArchives[key] = {
+        primary: appState.schedules.primary || createEmptyScheduleMap(appState.year, appState.month),
+        prep: appState.schedules.prep || createEmptyScheduleMap(appState.year, appState.month)
       };
     }
 
-    function normalizeState(raw) {
-      const base = createInitialState();
-      if (!raw || typeof raw !== 'object') return base;
-      const year = Number(raw.year) || base.year;
-      const month = Number(raw.month) || base.month;
-      const master = mergeMasterWithDefaults(raw.master);
+    function isMonthLocked(year = appState.year, month = appState.month) {
+      const key = getMonthKey(year, month);
+      return Boolean(appState.lockedMonths && appState.lockedMonths[key]);
+    }
 
-      const ensureSchedule = (stage) => {
-        const emptyMap = createEmptyScheduleMap(year, month);
-        const rawStageMap = (raw.schedules && raw.schedules[stage]) || {};
-        Object.keys(emptyMap).forEach(iso => {
-          const dayEntry = rawStageMap[iso];
-          if (dayEntry && typeof dayEntry === 'object') {
-            emptyMap[iso] = {
-              mergedBanner: dayEntry.mergedBanner || null,
-              mergedType: dayEntry.mergedType || null,
-              visits: typeof dayEntry.visits === 'object' && dayEntry.visits !== null ? { ...dayEntry.visits } : {}
-            };
-          }
-        });
-        return emptyMap;
-      };
+    function isAdminUser() {
+      return currentAuthSession.role === 'admin';
+    }
 
-      return {
-        year,
-        month,
-        activeStage: raw.activeStage === 'prep' ? 'prep' : 'primary',
-        lockedMonths: typeof raw.lockedMonths === 'object' && raw.lockedMonths !== null ? { ...raw.lockedMonths } : {},
-        lastSavedAt: raw.lastSavedAt || base.lastSavedAt,
-        master,
-        schedules: {
-          primary: ensureSchedule('primary'),
-          prep: ensureSchedule('prep')
-        }
-      };
+    function canSwitchTargetMonth() {
+      return currentAuthSession.role === 'admin' || currentAuthSession.role === 'supervisor';
+    }
+
+    function canEditSupervisorCell(stage, supervisorId) {
+      if (isMonthLocked()) return false;
+      if (currentAuthSession.role === 'admin') return true;
+      if (currentAuthSession.role === 'supervisor') {
+        return currentAuthSession.stage === stage && currentAuthSession.supervisorId === supervisorId;
+      }
+      return false;
     }
 
     function updateSyncBadge(text, mode = 'ok') {
@@ -1194,6 +1270,7 @@
     }
 
     function saveState(skipCloud = false) {
+      syncActiveSchedulesToArchive();
       appState.lastSavedAt = new Date().toLocaleTimeString('ar-EG', {
         hour: '2-digit',
         minute: '2-digit',
@@ -1632,22 +1709,18 @@
 
     function toggleMonthLock() {
       if (!isAdminUser()) {
-        showBanner('قفل أو فتح الشهر متاح لحساب الأدمن فقط.', 'warning');
+        showBanner('إغلاق الشهر متاح لحساب الأدمن فقط.', 'warning');
         return;
       }
       const key = getCurrentMonthKey();
-      const currentlyLocked = Boolean(appState.lockedMonths && appState.lockedMonths[key]);
-      if (currentlyLocked) {
-        delete appState.lockedMonths[key];
-        saveState();
-        renderUI();
-        showBanner(`تم فتح التعديل لشهر ${ARABIC_MONTHS[appState.month]} ${appState.year} م.`, 'info');
-      } else {
-        appState.lockedMonths[key] = true;
-        saveState();
-        renderUI();
-        showBanner(`تم اعتماد وإغلاق شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} م لمنع التعديل بعد التسليم.`, 'success');
+      if (isMonthLocked()) {
+        showBanner(`شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} م مغلق إغلاقاً نهائياً ولا يمكن إعادة فتحه.`, 'warning');
+        return;
       }
+      appState.lockedMonths[key] = true;
+      saveState();
+      renderUI();
+      showBanner(`تم إغلاق شهر ${ARABIC_MONTHS[appState.month]} ${appState.year} م إغلاقاً نهائياً ولا يمكن تعديله من أي حساب.`, 'success');
     }
 
     function renderAuthBar() {
@@ -1658,22 +1731,40 @@
       const loginBtn = document.getElementById('openLoginBtn');
       const logoutBtn = document.getElementById('logoutBtn');
       const adminTools = document.getElementById('adminQuickToolsGroup');
+      const monthControlBar = document.getElementById('monthControlBar');
+      const monthSelect = document.getElementById('monthSelect');
+      const yearInput = document.getElementById('yearInput');
       const headerMasterBtn = document.getElementById('headerMasterBtn');
       const secondaryMasterBtn = document.getElementById('secondaryMasterBtn');
 
       const locked = isMonthLocked();
       if (lockBadge) {
         lockBadge.classList.toggle('hidden', !locked);
+        if (locked) {
+          lockBadge.innerHTML = `<span>🔒</span><span>الشهر مغلق نهائياً (للقراءة فقط)</span>`;
+        }
       }
+
+      const canPickMonth = canSwitchTargetMonth();
+      if (monthControlBar) {
+        monthControlBar.classList.toggle('hidden', !canPickMonth);
+      }
+      if (monthSelect) monthSelect.disabled = !canPickMonth;
+      if (yearInput) yearInput.disabled = !canPickMonth;
 
       if (isAdminUser()) {
         badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-extrabold';
         badge.innerHTML = `<span>🛡️</span><span>مسجل كأدمن (الموجه الأول) — كافة الصلاحيات مفعلة</span>`;
         lockBtn.classList.remove('hidden');
-        lockBtn.className = locked
-          ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-rose-500/30 hover:bg-rose-500/40 text-rose-100 border-rose-300/50'
-          : 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border-emerald-300/40';
-        lockBtn.textContent = locked ? '🔓 فك قفل الشهر' : '🔒 اعتماد وإغلاق الشهر';
+        if (locked) {
+          lockBtn.disabled = true;
+          lockBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold border bg-slate-600/40 text-slate-300 border-slate-400/30 cursor-not-allowed';
+          lockBtn.textContent = '🔒 مغلق نهائياً';
+        } else {
+          lockBtn.disabled = false;
+          lockBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold transition border bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border-emerald-300/40';
+          lockBtn.textContent = '🔒 إغلاق نهائي للشهر';
+        }
         changePassBtn.classList.remove('hidden');
         loginBtn.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
@@ -1682,7 +1773,7 @@
         if (secondaryMasterBtn) secondaryMasterBtn.classList.remove('hidden');
       } else if (currentAuthSession.role === 'supervisor') {
         badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-extrabold';
-        badge.innerHTML = `<span>👤</span><span>الموجه: ${currentAuthSession.name} (صلاحية التعديل في عمودك فقط)</span>`;
+        badge.innerHTML = `<span>👤</span><span>الموجه: ${currentAuthSession.name} (تعديل عمودك + الاطلاع على الشهور)</span>`;
         lockBtn.classList.add('hidden');
         changePassBtn.classList.remove('hidden');
         loginBtn.classList.add('hidden');
@@ -1710,14 +1801,27 @@
     }
 
     function handleMonthYearChange() {
+      if (!canSwitchTargetMonth()) {
+        showBanner('تغيير الشهر أو السنة متاح بعد تسجيل الدخول كأدمن أو موجه.', 'warning');
+        renderUI();
+        return;
+      }
+      syncActiveSchedulesToArchive();
       const m = Number(document.getElementById('monthSelect').value) || 1;
       const y = Number(document.getElementById('yearInput').value) || 2027;
       appState.month = m;
       appState.year = y;
-      appState.schedules.primary = normalizeState({ ...appState, year: y, month: m }).schedules.primary;
-      appState.schedules.prep = normalizeState({ ...appState, year: y, month: m }).schedules.prep;
+      const archiveEntry = ensureMonthArchiveEntry(y, m);
+      appState.schedules.primary = archiveEntry.primary;
+      appState.schedules.prep = archiveEntry.prep;
       saveState();
       renderUI();
+      showBanner(
+        isMonthLocked(y, m)
+          ? `عرض بيانات شهر ${ARABIC_MONTHS[m]} ${y} م (مغلق نهائياً للقراءة فقط).`
+          : `تم فتح بيانات شهر ${ARABIC_MONTHS[m]} ${y} م.`,
+        'info'
+      );
     }
 
     function getBannerCssClass(mergedType, text) {
@@ -1822,11 +1926,17 @@
         }
       });
 
-      const middleEmptyCols = Math.max(1, totalCols - 3);
+      const afterCol1Cols = Math.max(1, totalCols - 1);
+      const col2Span = afterCol1Cols >= 2 ? 2 : 1;
+      const afterCol2Cols = Math.max(0, afterCol1Cols - col2Span);
+      const directorSpan = afterCol2Cols >= 2 ? 2 : afterCol2Cols;
+      const trailingCols = Math.max(0, afterCol2Cols - directorSpan);
+
       html += `<tr class="signature-row bg-slate-50 font-extrabold text-navy-950">
-        <td class="pt-2.5 pb-9 align-top font-extrabold">الموجه الاول</td>
-        <td colspan="${middleEmptyCols}" class="pt-2.5 pb-9 align-top"></td>
-        <td colspan="2" class="pt-2.5 pb-9 align-top font-extrabold">يعتمد مدير عام الادارة</td>
+        <td class="pt-2.5 pb-9 align-top"></td>
+        <td colspan="${col2Span}" class="pt-2.5 pb-9 align-top font-extrabold">الموجه الاول</td>
+        ${trailingCols > 0 ? `<td colspan="${trailingCols}" class="pt-2.5 pb-9 align-top"></td>` : ''}
+        ${directorSpan > 0 ? `<td colspan="${directorSpan}" class="pt-2.5 pb-9 align-top font-extrabold">يعتمد مدير عام الادارة</td>` : ''}
       </tr>`;
 
       html += `</tbody></table>`;
@@ -1905,11 +2015,11 @@
         : `جدول موجهي الإعدادي والثانوي — ${ARABIC_MONTHS[appState.month]} ${appState.year} م`;
 
       document.getElementById('previewStageHint').textContent = isMonthLocked()
-        ? 'هذا الشهر معتمد ومغلق للتعديل.'
+        ? 'هذا الشهر مغلق نهائياً ولا يمكن تعديله من أي حساب (للاطلاع فقط).'
         : isAdminUser()
           ? 'صلاحية الأدمن مفعلة: انقر على أي خلية للتسجيل أو التعديل أو دمج اليوم.'
           : currentAuthSession.role === 'supervisor'
-            ? `أنت مسجل باسم (${currentAuthSession.name}) — يمكنك التعديل في عمودك فقط.`
+            ? `أنت مسجل باسم (${currentAuthSession.name}) — يمكنك تعديل عمودك في الشهور المفتوحة والاطلاع على أي شهر.`
             : 'انقر على أي خلية في عمودك لتسجيل الدخول بكلمة المرور والبدء بالتعديل.';
 
       const mount = document.getElementById('scheduleSheetMount');
@@ -1935,7 +2045,7 @@
       }
 
       if (isMonthLocked()) {
-        showBanner('هذا الشهر معتمد ومغلق ولا يمكن تعديل بياناته.', 'warning');
+        showBanner('هذا الشهر مغلق نهائياً ولا يمكن تعديل بياناته من أي حساب.', 'warning');
         return;
       }
 
@@ -2447,7 +2557,7 @@
         return;
       }
       if (isMonthLocked()) {
-        showBanner('الشهر مغلق ولا يمكن تعديله.', 'warning');
+        showBanner('الشهر مغلق نهائياً ولا يمكن تعديله.', 'warning');
         return;
       }
       const targetYear = appState.year || 2027;
@@ -2478,10 +2588,12 @@
         showBanner('تحميل النموذج متاح لحساب الأدمن فقط.', 'warning');
         return;
       }
+      syncActiveSchedulesToArchive();
       appState.year = 2026;
       appState.month = 12;
-      appState.schedules.primary = createEmptyScheduleMap(2026, 12);
-      appState.schedules.prep = createEmptyScheduleMap(2026, 12);
+      const decEntry = ensureMonthArchiveEntry(2026, 12);
+      appState.schedules.primary = decEntry.primary;
+      appState.schedules.prep = decEntry.prep;
 
       const pSups = appState.master.primarySupervisors;
       const pDays = generateWorkdaysForMonth(2026, 12);
@@ -2516,7 +2628,7 @@
         return;
       }
       if (isMonthLocked()) {
-        showBanner('الشهر مغلق ولا يمكن تفريغه.', 'warning');
+        showBanner('الشهر مغلق نهائياً ولا يمكن تفريغه.', 'warning');
         return;
       }
       const stg = appState.activeStage;
@@ -2768,8 +2880,8 @@
       const lastCol = colIndexToLetter(totalCols);
       const prevCol = colIndexToLetter(Math.max(2, totalCols - 1));
       merges.push(`${prevCol}${currentRow}:${lastCol}${currentRow}`);
-      let signCells = makeInlineCell(1, currentRow, 'الموجه الاول', 3);
-      for (let c = 2; c <= totalCols - 2; c++) signCells += makeInlineCell(c, currentRow, '', 4);
+      let signCells = makeInlineCell(1, currentRow, '', 4) + makeInlineCell(2, currentRow, 'الموجه الاول', 3);
+      for (let c = 3; c <= totalCols - 2; c++) signCells += makeInlineCell(c, currentRow, '', 4);
       signCells += makeInlineCell(totalCols - 1, currentRow, 'يعتمد مدير عام الادارة', 3) + makeInlineCell(totalCols, currentRow, '', 3);
       rowsXml.push(makeRow(currentRow, 32, signCells));
 
