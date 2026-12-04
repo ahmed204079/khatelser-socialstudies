@@ -754,12 +754,12 @@
             master: appState.master,
             schedulesJson: JSON.stringify(appState.schedules)
           });
-          updateCloudSyncBadge('محفوظ محلياً وسحابياً', 'active');
+          updateCloudSyncBadge('متصل ومزامن سحابياً', 'active');
         } catch (err) {
-          console.error('Cloud save error:', err);
-          updateCloudSyncBadge('محفوظ محلياً (بانتظار السحابة)', 'offline');
+          console.error('Cloud save failed:', err);
+          updateCloudSyncBadge('محفوظ محلياً (تعذرت المزامنة)', 'offline');
         }
-      }, 350);
+      }, 650);
     }
 
     function saveState() {
@@ -775,6 +775,36 @@
       } catch (err) {
         console.error('Failed saving state:', err);
       }
+    }
+
+    function mergeDefaultSupervisorCodes(masterObj) {
+      const defaults = createDefaultMasterData();
+      const mapDefaults = list => {
+        const byId = new Map(list.map(s => [s.id, s.code]));
+        const byName = new Map(list.map(s => [s.name.replace(/\s+/g, ''), s.code]));
+        return { byId, byName };
+      };
+      const pMap = mapDefaults(defaults.primarySupervisors);
+      const sMap = mapDefaults(defaults.prepSupervisors);
+
+      const enrichedPrimary = (masterObj.primarySupervisors || defaults.primarySupervisors).map(sup => {
+        const cleanName = (sup.name || '').replace(/\s+/g, '');
+        const fallbackCode = pMap.byId.get(sup.id) || pMap.byName.get(cleanName) || '';
+        return { ...sup, code: (sup.code && String(sup.code).trim()) ? String(sup.code).trim() : fallbackCode };
+      });
+
+      const enrichedPrep = (masterObj.prepSupervisors || defaults.prepSupervisors).map(sup => {
+        const cleanName = (sup.name || '').replace(/\s+/g, '');
+        const fallbackCode = sMap.byId.get(sup.id) || sMap.byName.get(cleanName) || '';
+        return { ...sup, code: (sup.code && String(sup.code).trim()) ? String(sup.code).trim() : fallbackCode };
+      });
+
+      return {
+        ...defaults,
+        ...masterObj,
+        primarySupervisors: enrichedPrimary,
+        prepSupervisors: enrichedPrep
+      };
     }
 
     function applyRemoteCloudState(remoteData) {
@@ -800,10 +830,7 @@
             minute: '2-digit',
             second: '2-digit'
           }),
-          master: {
-            ...createDefaultMasterData(),
-            ...(remoteData.master || {})
-          },
+          master: mergeDefaultSupervisorCodes(remoteData.master || {}),
           schedules: {
             primary: parsedSchedules?.primary || createEmptyScheduleMap(Number(remoteData.year) || appState.year, Number(remoteData.month) || appState.month),
             prep: parsedSchedules?.prep || createEmptyScheduleMap(Number(remoteData.year) || appState.year, Number(remoteData.month) || appState.month)
@@ -830,10 +857,7 @@
           appState = {
             ...createInitialState(),
             ...parsed,
-            master: {
-              ...createDefaultMasterData(),
-              ...parsed.master
-            },
+            master: mergeDefaultSupervisorCodes(parsed.master),
             schedules: {
               primary: parsed.schedules.primary || createEmptyScheduleMap(parsed.year || 2027, parsed.month || 1),
               prep: parsed.schedules.prep || createEmptyScheduleMap(parsed.year || 2027, parsed.month || 1)
@@ -1113,7 +1137,7 @@
               ${supervisors.map(sup => `<td class="px-2 py-1.5">${sup.role || ''}</td>`).join('')}
             </tr>
             <tr class="bg-amber-50/70 text-slate-900 font-extrabold text-xs">
-              ${supervisors.map(sup => `<td class="px-1.5 py-1">${sup.code || ''}</td>`).join('')}
+              ${supervisors.map(sup => `<td class="px-1.5 py-1.5 min-h-[26px]">${sup.code || ''}</td>`).join('')}
             </tr>
           </thead>
           <tbody>
@@ -1150,12 +1174,13 @@
       });
 
       const signLeftSpan = isPrimary ? 2 : 3;
-      const signMiddleSpan = Math.max(1, totalCols - signLeftSpan - 1);
+      const signRightSpan = Math.min(2, Math.max(1, totalCols - signLeftSpan));
+      const signMiddleSpan = Math.max(0, totalCols - signLeftSpan - signRightSpan);
       html += `
             <tr class="bg-slate-50 font-extrabold text-navy-900">
-              <td colspan="${signLeftSpan}" class="py-4 text-center">الموجه الاول</td>
-              <td colspan="${signMiddleSpan}" class="bg-white border-x-0"></td>
-              <td class="py-4 text-center">يعتمد مدير عام الادارة</td>
+              <td colspan="${signLeftSpan}" class="py-4 text-center whitespace-nowrap">الموجه الاول</td>
+              ${signMiddleSpan > 0 ? `<td colspan="${signMiddleSpan}" class="bg-white border-x-0"></td>` : ''}
+              <td colspan="${signRightSpan}" class="py-4 px-3 text-center whitespace-nowrap">يعتمد مدير عام الادارة</td>
             </tr>
           </tbody>
         </table>
@@ -2033,7 +2058,9 @@
       const signEndRow = rowNum + 1;
       const signLeftEnd = isPrimary ? 'B' : 'C';
       merges.push(`A${signStartRow}:${signLeftEnd}${signEndRow}`);
-      const signRightStart = colIndexToLetter(totalCols);
+      const signRightCols = Math.min(2, Math.max(1, totalCols - (isPrimary ? 2 : 3)));
+      const signRightStartCol = totalCols - signRightCols + 1;
+      const signRightStart = colIndexToLetter(signRightStartCol);
       merges.push(`${signRightStart}${signStartRow}:${lastColLetter}${signEndRow}`);
 
       for (let sr = signStartRow; sr <= signEndRow; sr++) {
@@ -2041,7 +2068,7 @@
         for (let c = 1; c <= totalCols; c++) {
           let label = '';
           if (sr === signStartRow && c === 1) label = 'الموجه الاول';
-          if (sr === signStartRow && c === totalCols) label = 'يعتمد مدير عام الادارة';
+          if (sr === signStartRow && c === signRightStartCol) label = 'يعتمد مدير عام الادارة';
           sCells += makeInlineCell(c, sr, label, 3);
         }
         rowsXml.push(makeRow(sr, 26, sCells));
