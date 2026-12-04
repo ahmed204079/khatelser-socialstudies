@@ -310,10 +310,10 @@
         <div class="bg-sky-50/80 border border-sky-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-extrabold text-navy-900">نوع قائمة المدارس:</span>
           <div class="flex flex-wrap items-center gap-1.5" id="modalSchoolTypeGroup">
-            <button type="button" data-school-type="primary" onclick="setModalSchoolListType('primary')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الابتدائي</button>
-            <button type="button" data-school-type="prep" onclick="setModalSchoolListType('prep')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الإعدادي</button>
-            <button type="button" data-school-type="secondary" onclick="setModalSchoolListType('secondary')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الثانوي</button>
-            <button type="button" data-school-type="all" onclick="setModalSchoolListType('all')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الكل</button>
+            <button type="button" data-school-type="primary" onclick="setModalSchoolListType('primary')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الابتدائي (0)</button>
+            <button type="button" data-school-type="prep" onclick="setModalSchoolListType('prep')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الإعدادي (0)</button>
+            <button type="button" data-school-type="secondary" onclick="setModalSchoolListType('secondary')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الثانوي (0)</button>
+            <button type="button" data-school-type="all" onclick="setModalSchoolListType('all')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الكل (0)</button>
           </div>
         </div>
 
@@ -1464,13 +1464,13 @@
 
     function getFilteredSchoolsByType(listType) {
       if (listType === 'primary') {
-        return appState.master.primarySchools || [];
+        return [...(appState.master.primarySchools || [])].sort((a, b) => a.localeCompare(b, 'ar'));
       }
       if (listType === 'prep') {
-        return appState.master.prepSchools || [];
+        return [...(appState.master.prepSchools || [])].sort((a, b) => a.localeCompare(b, 'ar'));
       }
       if (listType === 'secondary') {
-        return appState.master.secondarySchools || [];
+        return [...(appState.master.secondarySchools || [])].sort((a, b) => a.localeCompare(b, 'ar'));
       }
       return [
         ...new Set([
@@ -1484,8 +1484,21 @@
     function updateModalSchoolTypeButtons() {
       const group = document.getElementById('modalSchoolTypeGroup');
       if (!group) return;
+      const counts = {
+        primary: (appState.master.primarySchools || []).length,
+        prep: (appState.master.prepSchools || []).length,
+        secondary: (appState.master.secondarySchools || []).length,
+        all: getFilteredSchoolsByType('all').length
+      };
+      const labels = {
+        primary: 'الابتدائي',
+        prep: 'الإعدادي',
+        secondary: 'الثانوي',
+        all: 'الكل'
+      };
       group.querySelectorAll('button[data-school-type]').forEach(btn => {
         const type = btn.getAttribute('data-school-type');
+        btn.textContent = `${labels[type] || ''} (${counts[type] ?? 0})`;
         if (type === modalContext.schoolListType) {
           btn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-navy-900 text-white shadow-xs';
         } else {
@@ -1509,7 +1522,7 @@
         : schools;
 
       const suggestionsEl = document.getElementById('modalSchoolSuggestions');
-      suggestionsEl.innerHTML = filtered.slice(0, 60).map(sc => `
+      suggestionsEl.innerHTML = filtered.map(sc => `
         <button type="button" onclick="pickSchoolInModal('${sc.replace(/'/g, "\\'")}')" class="w-full text-right px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-sky-50 transition">
           ${sc}
         </button>
@@ -1545,6 +1558,7 @@
         list.sort((a, b) => a.localeCompare(b, 'ar'));
       }
       saveState();
+      updateModalSchoolTypeButtons();
       handleModalSchoolInput();
       showBanner(`تمت إضافة المدرسة "${query}" إلى القائمة المعتمدة.`, 'success');
     }
@@ -1765,78 +1779,6 @@
       renderUI();
       closeMasterModal();
       showBanner('تم تثبيت وحفظ البيانات الأساسية وقوائم المدارس الثلاث بنجاح.', 'success');
-    }
-
-    function openMasterModal() {
-      document.getElementById('masterDirectorateInput').value = appState.master.directorate;
-      document.getElementById('masterDepartmentInput').value = appState.master.department;
-
-      document.getElementById('masterPrimarySupervisorsInput').value = appState.master.primarySupervisors
-        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
-        .join('\n');
-
-      document.getElementById('masterPrepSupervisorsInput').value = appState.master.prepSupervisors
-        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
-        .join('\n');
-
-      document.getElementById('masterPrimarySchoolsInput').value = appState.master.primarySchools.join('\n');
-      document.getElementById('masterPrepSchoolsInput').value = appState.master.prepSchools.join('\n');
-
-      switchMasterTab('supervisors');
-      updateMasterCountsPreview();
-      document.getElementById('masterModal').classList.remove('hidden');
-    }
-
-    function closeMasterModal() {
-      document.getElementById('masterModal').classList.add('hidden');
-    }
-
-    function saveMasterFromModal() {
-      const directorate = (document.getElementById('masterDirectorateInput').value || '').trim() || 'إدارة قنا التعليمية';
-      const department = (document.getElementById('masterDepartmentInput').value || '').trim() || 'توجيه الدراسات الاجتماعية';
-
-      const primaryLines = document.getElementById('masterPrimarySupervisorsInput').value
-        .split('\n').map(l => l.trim()).filter(Boolean);
-      if (primaryLines.length) {
-        appState.master.primarySupervisors = primaryLines.map((line, idx) => {
-          const parts = line.split('|').map(p => p.trim());
-          return {
-            id: appState.master.primarySupervisors[idx]?.id || `p_${idx + 1}`,
-            name: parts[0] || `موجه ${idx + 1}`,
-            role: parts[1] || 'موجه  إبتدائي',
-            code: parts[2] || ''
-          };
-        });
-      }
-
-      const prepLines = document.getElementById('masterPrepSupervisorsInput').value
-        .split('\n').map(l => l.trim()).filter(Boolean);
-      if (prepLines.length) {
-        appState.master.prepSupervisors = prepLines.map((line, idx) => {
-          const parts = line.split('|').map(p => p.trim());
-          return {
-            id: appState.master.prepSupervisors[idx]?.id || `s_${idx + 1}`,
-            name: parts[0] || `موجه ${idx + 1}`,
-            role: parts[1] || 'موجه  إعدادي',
-            code: parts[2] || ''
-          };
-        });
-      }
-
-      const pSchools = document.getElementById('masterPrimarySchoolsInput').value
-        .split('\n').map(s => s.trim()).filter(Boolean);
-      const sSchools = document.getElementById('masterPrepSchoolsInput').value
-        .split('\n').map(s => s.trim()).filter(Boolean);
-
-      appState.master.directorate = directorate;
-      appState.master.department = department;
-      appState.master.primarySchools = [...new Set(pSchools)];
-      appState.master.prepSchools = [...new Set(sSchools)];
-
-      saveState();
-      renderUI();
-      closeMasterModal();
-      showBanner('تم تثبيت وحفظ البيانات الأساسية وقوائم المدارس بنجاح.', 'success');
     }
 
     function resetMasterToDefaults() {
