@@ -298,12 +298,23 @@
       </div>
 
       <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <label class="text-xs sm:text-sm font-extrabold text-slate-800">اختر المدرسة من القائمة أو اكتب مدرسة جديدة:</label>
           <button type="button" onclick="clearModalCellValue()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1">
             <span>✕</span>
             <span>حذف / تفريغ الخلية</span>
           </button>
+        </div>
+
+        <!-- قائمة تبديل نوع المدارس داخل نافذة التسجيل -->
+        <div class="bg-sky-50/80 border border-sky-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-navy-900">نوع قائمة المدارس:</span>
+          <div class="flex flex-wrap items-center gap-1.5" id="modalSchoolTypeGroup">
+            <button type="button" data-school-type="primary" onclick="setModalSchoolListType('primary')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الابتدائي</button>
+            <button type="button" data-school-type="prep" onclick="setModalSchoolListType('prep')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الإعدادي</button>
+            <button type="button" data-school-type="secondary" onclick="setModalSchoolListType('secondary')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الثانوي</button>
+            <button type="button" data-school-type="all" onclick="setModalSchoolListType('all')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition">الكل</button>
+          </div>
         </div>
 
         <div class="relative">
@@ -440,9 +451,9 @@
         <!-- تبويب المدارس -->
         <div id="masterPaneSchools" class="hidden space-y-4">
           <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 font-bold">
-            أضف أو عدّل أو احذف أي مدرسة (مدرسة في كل سطر) وسيتم تثبيتها فوراً في قوائم الاختيار والبحث أثناء التسجيل.
+            أضف أو عدّل أو احذف أي مدرسة (مدرسة في كل سطر) في كل مرحلة مستقلة وسيتم تثبيتها فوراً في قائمة اختيار الخلية أثناء التسجيل.
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
               <div class="flex items-center justify-between">
                 <span class="font-extrabold text-navy-900">مدارس المرحلة الابتدائية</span>
@@ -452,10 +463,17 @@
             </div>
             <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
               <div class="flex items-center justify-between">
-                <span class="font-extrabold text-navy-900">مدارس الإعدادي والثانوي</span>
+                <span class="font-extrabold text-navy-900">مدارس المرحلة الإعدادية</span>
                 <span id="prepSchoolsCountBadge" class="text-[11px] font-bold bg-emerald-700 text-white px-2.5 py-0.5 rounded-full">0 مدرسة</span>
               </div>
               <textarea id="masterPrepSchoolsInput" rows="10" oninput="updateMasterCountsPreview()" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold leading-relaxed bg-white"></textarea>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-navy-900">مدارس المرحلة الثانوية</span>
+                <span id="secondarySchoolsCountBadge" class="text-[11px] font-bold bg-emerald-700 text-white px-2.5 py-0.5 rounded-full">0 مدرسة</span>
+              </div>
+              <textarea id="masterSecondarySchoolsInput" rows="10" oninput="updateMasterCountsPreview()" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold leading-relaxed bg-white"></textarea>
             </div>
           </div>
         </div>
@@ -650,6 +668,11 @@
       'محمود بكري ع بالمعنى', 'نجع العرب ع', 'نجع عزالي ت.س', 'وحده المحروسه ب ج'
     ];
 
+    function isSecondarySchoolName(name) {
+      const s = String(name || '').trim();
+      return /(^|\s)(ث|ثانوي|الثانوية|الثانويه|ثانوية|ثانويه|تجارة|تجاره|زراعه|زراعة|صنايع|المهنية|المهنيه|المهتية|الفنية|الفنيه|الزخرفية|الزخرفيه|المكانيكية|الميكانيكية)(\s|$)/.test(s);
+    }
+
     function createDefaultMasterData() {
       return {
         directorate: 'إدارة قنا التعليمية',
@@ -672,7 +695,8 @@
           { id: 's7', name: 'ا / منى صادق فهمي', role: 'موجه  إعدادي', code: '3043' }
         ],
         primarySchools: [...DEFAULT_PRIMARY_SCHOOLS],
-        prepSchools: [...DEFAULT_PREP_SCHOOLS]
+        prepSchools: DEFAULT_PREP_SCHOOLS.filter(sc => !isSecondarySchoolName(sc)),
+        secondarySchools: DEFAULT_PREP_SCHOOLS.filter(sc => isSecondarySchoolName(sc))
       };
     }
 
@@ -738,7 +762,8 @@
     let modalContext = {
       stage: 'primary',
       dateIso: '',
-      supervisorId: ''
+      supervisorId: '',
+      schoolListType: 'primary'
     };
 
     function updateCloudSyncBadge(text, mode = 'active') {
@@ -816,11 +841,22 @@
         return { ...sup, code: (sup.code && String(sup.code).trim()) ? String(sup.code).trim() : fallbackCode };
       });
 
+      const hasSeparateSecondary = Array.isArray(masterObj.secondarySchools);
+      const rawPrepSchools = Array.isArray(masterObj.prepSchools) ? masterObj.prepSchools : defaults.prepSchools;
+      const resolvedPrepSchools = hasSeparateSecondary
+        ? rawPrepSchools
+        : rawPrepSchools.filter(sc => !isSecondarySchoolName(sc));
+      const resolvedSecondarySchools = hasSeparateSecondary
+        ? masterObj.secondarySchools
+        : rawPrepSchools.filter(sc => isSecondarySchoolName(sc));
+
       return {
         ...defaults,
         ...masterObj,
         primarySupervisors: enrichedPrimary,
-        prepSupervisors: enrichedPrep
+        prepSupervisors: enrichedPrep,
+        prepSchools: resolvedPrepSchools,
+        secondarySchools: resolvedSecondarySchools
       };
     }
 
@@ -1369,7 +1405,8 @@
 
     // نافذة الخلية
     function openCellModal(stage, dateIso, supervisorId, openedFromMerged = false) {
-      modalContext = { stage, dateIso, supervisorId };
+      const initialListType = stage === 'primary' ? 'primary' : 'prep';
+      modalContext = { stage, dateIso, supervisorId, schoolListType: initialListType };
       const isPrimary = stage === 'primary';
       const supervisors = isPrimary ? appState.master.primarySupervisors : appState.master.prepSupervisors;
       const sup = supervisors.find(s => s.id === supervisorId);
@@ -1402,6 +1439,7 @@
         }
       }
 
+      updateModalSchoolTypeButtons();
       populateModalChristianSelect();
       handleModalSchoolInput();
 
@@ -1418,27 +1456,72 @@
       handleModalSchoolInput();
     }
 
-    function getStageSchoolsList(stage) {
-      return stage === 'primary' ? appState.master.primarySchools : appState.master.prepSchools;
+    function getStageSchoolsList(listType) {
+      if (listType === 'primary') return appState.master.primarySchools;
+      if (listType === 'secondary') return appState.master.secondarySchools;
+      return appState.master.prepSchools;
+    }
+
+    function getFilteredSchoolsByType(listType) {
+      if (listType === 'primary') {
+        return appState.master.primarySchools || [];
+      }
+      if (listType === 'prep') {
+        return appState.master.prepSchools || [];
+      }
+      if (listType === 'secondary') {
+        return appState.master.secondarySchools || [];
+      }
+      return [
+        ...new Set([
+          ...(appState.master.primarySchools || []),
+          ...(appState.master.prepSchools || []),
+          ...(appState.master.secondarySchools || [])
+        ])
+      ].sort((a, b) => a.localeCompare(b, 'ar'));
+    }
+
+    function updateModalSchoolTypeButtons() {
+      const group = document.getElementById('modalSchoolTypeGroup');
+      if (!group) return;
+      group.querySelectorAll('button[data-school-type]').forEach(btn => {
+        const type = btn.getAttribute('data-school-type');
+        if (type === modalContext.schoolListType) {
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-navy-900 text-white shadow-xs';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-white hover:bg-sky-100 text-slate-700 border border-slate-300';
+        }
+      });
+    }
+
+    function setModalSchoolListType(listType) {
+      modalContext.schoolListType = listType;
+      updateModalSchoolTypeButtons();
+      handleModalSchoolInput();
     }
 
     function handleModalSchoolInput() {
       const input = document.getElementById('modalSchoolInput');
       const query = (input.value || '').trim();
-      const schools = getStageSchoolsList(modalContext.stage);
+      const schools = getFilteredSchoolsByType(modalContext.schoolListType);
       const filtered = query
         ? schools.filter(sc => sc.includes(query))
         : schools;
 
       const suggestionsEl = document.getElementById('modalSchoolSuggestions');
-      suggestionsEl.innerHTML = filtered.slice(0, 40).map(sc => `
+      suggestionsEl.innerHTML = filtered.slice(0, 60).map(sc => `
         <button type="button" onclick="pickSchoolInModal('${sc.replace(/'/g, "\\'")}')" class="w-full text-right px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-sky-50 transition">
           ${sc}
         </button>
-      `).join('') || '<div class="px-3.5 py-3 text-xs text-slate-400 text-center">لا توجد نتائج مطابقة في القائمة، يمكنك اعتماد الاسم كمدرسة جديدة</div>';
+      `).join('') || '<div class="px-3.5 py-3 text-xs text-slate-400 text-center">لا توجد نتائج مطابقة في القائمة المختارة، يمكنك التبديل لنوع آخر أو اعتماد الاسم كمدرسة جديدة</div>';
 
       const customBox = document.getElementById('modalCustomSchoolBox');
-      const exactMatch = schools.some(sc => sc.trim() === query);
+      const allKnownSchools = [
+        ...(appState.master.primarySchools || []),
+        ...(appState.master.prepSchools || []),
+        ...(appState.master.secondarySchools || [])
+      ];
+      const exactMatch = allKnownSchools.some(sc => sc.trim() === query);
       if (query && !exactMatch) {
         document.getElementById('modalCustomSchoolLabel').textContent = `مدرسة غير موجودة بالقائمة: "${query}"`;
         customBox.classList.remove('hidden');
@@ -1455,7 +1538,8 @@
     function confirmAddCustomSchoolFromModal() {
       const query = (document.getElementById('modalSchoolInput').value || '').trim();
       if (!query) return;
-      const list = getStageSchoolsList(modalContext.stage);
+      const targetListType = modalContext.schoolListType === 'all' ? modalContext.stage : modalContext.schoolListType;
+      const list = getStageSchoolsList(targetListType);
       if (!list.includes(query)) {
         list.push(query);
         list.sort((a, b) => a.localeCompare(b, 'ar'));
@@ -1478,8 +1562,14 @@
       if (!val) {
         delete dayEntry.visits[supervisorId];
       } else {
-        const list = getStageSchoolsList(stage);
-        if (!['الادارة', 'بمدرسته', 'أعمال امتحانات'].includes(val) && !list.includes(val)) {
+        const allKnown = [
+          ...(appState.master.primarySchools || []),
+          ...(appState.master.prepSchools || []),
+          ...(appState.master.secondarySchools || [])
+        ];
+        if (!['الادارة', 'بمدرسته', 'أعمال امتحانات'].includes(val) && !allKnown.includes(val)) {
+          const targetListType = modalContext.schoolListType === 'all' ? stage : modalContext.schoolListType;
+          const list = getStageSchoolsList(targetListType);
           list.push(val);
           list.sort((a, b) => a.localeCompare(b, 'ar'));
         }
@@ -1583,18 +1673,98 @@
         .split('\n').map(l => l.trim()).filter(Boolean);
       const pSchLines = (document.getElementById('masterPrimarySchoolsInput')?.value || '')
         .split('\n').map(l => l.trim()).filter(Boolean);
-      const sSchLines = (document.getElementById('masterPrepSchoolsInput')?.value || '')
+      const prepSchLines = (document.getElementById('masterPrepSchoolsInput')?.value || '')
+        .split('\n').map(l => l.trim()).filter(Boolean);
+      const secSchLines = (document.getElementById('masterSecondarySchoolsInput')?.value || '')
         .split('\n').map(l => l.trim()).filter(Boolean);
 
       const pSupBadge = document.getElementById('primarySupCountBadge');
       const sSupBadge = document.getElementById('prepSupCountBadge');
       const pSchBadge = document.getElementById('primarySchoolsCountBadge');
-      const sSchBadge = document.getElementById('prepSchoolsCountBadge');
+      const prepSchBadge = document.getElementById('prepSchoolsCountBadge');
+      const secSchBadge = document.getElementById('secondarySchoolsCountBadge');
 
       if (pSupBadge) pSupBadge.textContent = `${pSupLines.length} موجه`;
       if (sSupBadge) sSupBadge.textContent = `${sSupLines.length} موجه`;
       if (pSchBadge) pSchBadge.textContent = `${pSchLines.length} مدرسة`;
-      if (sSchBadge) sSchBadge.textContent = `${sSchLines.length} مدرسة`;
+      if (prepSchBadge) prepSchBadge.textContent = `${prepSchLines.length} مدرسة`;
+      if (secSchBadge) secSchBadge.textContent = `${secSchLines.length} مدرسة`;
+    }
+
+    function openMasterModal() {
+      document.getElementById('masterDirectorateInput').value = appState.master.directorate;
+      document.getElementById('masterDepartmentInput').value = appState.master.department;
+
+      document.getElementById('masterPrimarySupervisorsInput').value = appState.master.primarySupervisors
+        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
+        .join('\n');
+
+      document.getElementById('masterPrepSupervisorsInput').value = appState.master.prepSupervisors
+        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
+        .join('\n');
+
+      document.getElementById('masterPrimarySchoolsInput').value = (appState.master.primarySchools || []).join('\n');
+      document.getElementById('masterPrepSchoolsInput').value = (appState.master.prepSchools || []).join('\n');
+      document.getElementById('masterSecondarySchoolsInput').value = (appState.master.secondarySchools || []).join('\n');
+
+      switchMasterTab('supervisors');
+      updateMasterCountsPreview();
+      document.getElementById('masterModal').classList.remove('hidden');
+    }
+
+    function closeMasterModal() {
+      document.getElementById('masterModal').classList.add('hidden');
+    }
+
+    function saveMasterFromModal() {
+      const directorate = (document.getElementById('masterDirectorateInput').value || '').trim() || 'إدارة قنا التعليمية';
+      const department = (document.getElementById('masterDepartmentInput').value || '').trim() || 'توجيه الدراسات الاجتماعية';
+
+      const primaryLines = document.getElementById('masterPrimarySupervisorsInput').value
+        .split('\n').map(l => l.trim()).filter(Boolean);
+      if (primaryLines.length) {
+        appState.master.primarySupervisors = primaryLines.map((line, idx) => {
+          const parts = line.split('|').map(p => p.trim());
+          return {
+            id: appState.master.primarySupervisors[idx]?.id || `p_${idx + 1}`,
+            name: parts[0] || `موجه ${idx + 1}`,
+            role: parts[1] || 'موجه  إبتدائي',
+            code: parts[2] || ''
+          };
+        });
+      }
+
+      const prepLines = document.getElementById('masterPrepSupervisorsInput').value
+        .split('\n').map(l => l.trim()).filter(Boolean);
+      if (prepLines.length) {
+        appState.master.prepSupervisors = prepLines.map((line, idx) => {
+          const parts = line.split('|').map(p => p.trim());
+          return {
+            id: appState.master.prepSupervisors[idx]?.id || `s_${idx + 1}`,
+            name: parts[0] || `موجه ${idx + 1}`,
+            role: parts[1] || 'موجه  إعدادي',
+            code: parts[2] || ''
+          };
+        });
+      }
+
+      const pSchools = document.getElementById('masterPrimarySchoolsInput').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+      const prepSchools = document.getElementById('masterPrepSchoolsInput').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+      const secSchools = document.getElementById('masterSecondarySchoolsInput').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+
+      appState.master.directorate = directorate;
+      appState.master.department = department;
+      appState.master.primarySchools = [...new Set(pSchools)];
+      appState.master.prepSchools = [...new Set(prepSchools)];
+      appState.master.secondarySchools = [...new Set(secSchools)];
+
+      saveState();
+      renderUI();
+      closeMasterModal();
+      showBanner('تم تثبيت وحفظ البيانات الأساسية وقوائم المدارس الثلاث بنجاح.', 'success');
     }
 
     function openMasterModal() {
