@@ -107,12 +107,12 @@
     @media print {
       @page {
         size: A4 landscape;
-        margin: 5mm 6mm;
+        margin: 4mm;
       }
 
       html, body {
-        width: 100% !important;
-        height: auto !important;
+        width: 289mm !important;
+        height: 202mm !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
@@ -129,14 +129,15 @@
       #desktopScheduleContainer,
       #scheduleSheetMount {
         display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
+        width: 289mm !important;
+        max-width: 289mm !important;
+        height: 202mm !important;
         margin: 0 !important;
         padding: 0 !important;
         border: none !important;
         border-radius: 0 !important;
         box-shadow: none !important;
-        overflow: visible !important;
+        overflow: hidden !important;
       }
 
       .print-only-block {
@@ -145,6 +146,7 @@
 
       .excel-table {
         width: 100% !important;
+        height: 100% !important;
         table-layout: fixed !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
@@ -158,9 +160,9 @@
       .excel-table th,
       .excel-table td {
         border: 1px solid #000000 !important;
-        padding: 4px 5px !important;
-        font-size: 10.5px !important;
-        line-height: 1.25 !important;
+        padding: 3px 4px !important;
+        font-size: 11px !important;
+        line-height: 1.2 !important;
         word-wrap: break-word !important;
         overflow-wrap: break-word !important;
       }
@@ -168,45 +170,24 @@
       .excel-table thead tr:nth-child(1) td,
       .excel-table thead tr:nth-child(2) td {
         padding: 4px 8px !important;
-        font-size: 11.5px !important;
+        font-size: 12px !important;
       }
 
       .excel-table thead tr:nth-child(3) td {
         padding: 5px 8px !important;
-        font-size: 12.5px !important;
+        font-size: 13px !important;
       }
 
-      .excel-table tbody tr:last-child td {
+      .excel-table tbody tr.signature-row td {
         padding-top: 8px !important;
         padding-bottom: 34px !important;
         vertical-align: top !important;
-        font-size: 11.5px !important;
+        font-size: 12px !important;
       }
 
       .emblem-badge-img {
         width: 24px !important;
         height: 24px !important;
-      }
-
-      .excel-table thead tr:nth-child(1) td,
-      .excel-table thead tr:nth-child(2) td {
-        padding: 2px 6px !important;
-        font-size: 10.5px !important;
-      }
-
-      .excel-table thead tr:nth-child(3) td {
-        padding: 3px 6px !important;
-        font-size: 11.5px !important;
-      }
-
-      .excel-table tbody tr:last-child td {
-        padding: 6px 4px !important;
-        font-size: 10.5px !important;
-      }
-
-      .emblem-badge-img {
-        width: 22px !important;
-        height: 22px !important;
       }
 
       .excel-cell-own,
@@ -1741,11 +1722,11 @@
         }
       });
 
-      const signColsAfterFirst = Math.max(1, totalCols - 3);
-      html += `<tr class="bg-slate-50 font-extrabold text-navy-950">
-        <td colspan="2" class="pt-2.5 pb-9 align-top font-extrabold">يعتمد مدير عام الادارة</td>
-        <td colspan="${signColsAfterFirst}" class="pt-2.5 pb-9 align-top"></td>
+      const middleEmptyCols = Math.max(1, totalCols - 3);
+      html += `<tr class="signature-row bg-slate-50 font-extrabold text-navy-950">
         <td class="pt-2.5 pb-9 align-top font-extrabold">الموجه الاول</td>
+        <td colspan="${middleEmptyCols}" class="pt-2.5 pb-9 align-top"></td>
+        <td colspan="2" class="pt-2.5 pb-9 align-top font-extrabold">يعتمد مدير عام الادارة</td>
       </tr>`;
 
       html += `</tbody></table>`;
@@ -2443,7 +2424,7 @@
       showBanner('تم تفريغ بيانات المرحلة الحالية.', 'info');
     }
 
-    // الطباعة في صفحة A4 واحدة منسقة
+    // الطباعة في صفحة A4 واحدة منسقة تملأ مساحة الصفحة
     function printSinglePageA4() {
       const mount = document.getElementById('scheduleSheetMount');
       if (!mount) {
@@ -2456,14 +2437,7 @@
         table.style.transform = '';
         table.style.transformOrigin = '';
         table.style.width = '100%';
-        const rect = table.getBoundingClientRect();
-        const targetHeightPx = 740;
-        if (rect.height > targetHeightPx) {
-          const ratio = Math.max(0.76, targetHeightPx / rect.height);
-          table.style.transform = `scale(${ratio.toFixed(3)})`;
-          table.style.transformOrigin = 'top center';
-          table.style.width = `${(100 / ratio).toFixed(2)}%`;
-        }
+        table.style.height = '100%';
       }
 
       const restoreAfterPrint = () => {
@@ -2471,6 +2445,7 @@
           table.style.transform = '';
           table.style.transformOrigin = '';
           table.style.width = '100%';
+          table.style.height = '';
         }
         renderUI();
         window.removeEventListener('afterprint', restoreAfterPrint);
@@ -2690,11 +2665,13 @@
         currentRow++;
       });
 
-      merges.push(`A${currentRow}:B${currentRow}`);
-      let signCells = makeInlineCell(1, currentRow, 'يعتمد مدير عام الادارة', 3) + makeInlineCell(2, currentRow, '', 3);
-      for (let c = 3; c < totalCols; c++) signCells += makeInlineCell(c, currentRow, '', 4);
-      signCells += makeInlineCell(totalCols, currentRow, 'الموجه الاول', 3);
-      rowsXml.push(makeRow(currentRow, 28, signCells));
+      const lastCol = colIndexToLetter(totalCols);
+      const prevCol = colIndexToLetter(Math.max(2, totalCols - 1));
+      merges.push(`${prevCol}${currentRow}:${lastCol}${currentRow}`);
+      let signCells = makeInlineCell(1, currentRow, 'الموجه الاول', 3);
+      for (let c = 2; c <= totalCols - 2; c++) signCells += makeInlineCell(c, currentRow, '', 4);
+      signCells += makeInlineCell(totalCols - 1, currentRow, 'يعتمد مدير عام الادارة', 3) + makeInlineCell(totalCols, currentRow, '', 3);
+      rowsXml.push(makeRow(currentRow, 32, signCells));
 
       const colsXml = `<cols>` +
         Array.from({ length: totalCols }, (_, i) => {
@@ -2719,7 +2696,7 @@
   ${colsXml}
   <sheetData>${rowsXml.join('')}</sheetData>
   ${mergeXml}
-  <pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
+  <pageMargins left="0.25" right="0.25" top="0.25" bottom="0.25" header="0.1" footer="0.1"/>
   <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>
   ${drawingXml}
 </worksheet>`;
