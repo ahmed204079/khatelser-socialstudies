@@ -400,7 +400,7 @@
         <!-- تبويب الموجهين -->
         <div id="masterPaneSupervisors" class="space-y-4">
           <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-950 font-bold">
-            اكتب كل موجه في سطر مستقل: للمرحلة الابتدائية <span class="underline">الاسم | الصفة | الكود</span> — وللمرحلة الإعدادية والثانوية <span class="underline">الاسم | الصفة</span>.
+            اكتب كل موجه في سطر مستقل: للمرحلتين الابتدائية والإعدادية والثانوية <span class="underline">الاسم | الصفة | رقم البصمة (الكود)</span>.
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
@@ -646,13 +646,13 @@
           { id: 'p6', name: 'ا/ عزة شحاته', role: 'موجه  إبتدائي', code: '68' }
         ],
         prepSupervisors: [
-          { id: 's1', name: 'ا/ علــي محمــد علــي', role: 'الموجه الاول', code: '' },
-          { id: 's2', name: 'ا / حسين جابر عبد ربه', role: 'موجه اعدادي وثانوي', code: '' },
-          { id: 's3', name: 'ا / عماد الدين عبد الرحيم الضوي', role: 'موجه  إعدادي', code: '' },
-          { id: 's4', name: 'ا/ حنــــا مينــا بشـــاي ', role: 'موجه  إعدادي', code: '' },
-          { id: 's5', name: 'ا/ محمــد فتحـــي عـــارف', role: 'موجه  إعدادي', code: '' },
-          { id: 's6', name: 'ا / منال محمد سعد الدين', role: 'موجه  إعدادي', code: '' },
-          { id: 's7', name: 'ا / منى صادق فهمي', role: 'موجه  إعدادي', code: '' }
+          { id: 's1', name: 'ا/ علــي محمــد علــي', role: 'الموجه الاول', code: '149' },
+          { id: 's2', name: 'ا / حسين جابر عبد ربه', role: 'موجه اعدادي وثانوي', code: '139' },
+          { id: 's3', name: 'ا / عماد الدين عبد الرحيم الضوي', role: 'موجه  إعدادي', code: '140' },
+          { id: 's4', name: 'ا/ حنــــا مينــا بشـــاي ', role: 'موجه  إعدادي', code: '142' },
+          { id: 's5', name: 'ا/ محمــد فتحـــي عـــارف', role: 'موجه  إعدادي', code: '151' },
+          { id: 's6', name: 'ا / منال محمد سعد الدين', role: 'موجه  إعدادي', code: '152' },
+          { id: 's7', name: 'ا / منى صادق فهمي', role: 'موجه  إعدادي', code: '3043' }
         ],
         primarySchools: [...DEFAULT_PRIMARY_SCHOOLS],
         prepSchools: [...DEFAULT_PREP_SCHOOLS]
@@ -1106,17 +1106,15 @@
               <td colspan="${totalCols}" class="py-2.5 px-3">${titleText}</td>
             </tr>
             <tr class="bg-sky-50 text-navy-900 font-extrabold">
-              <th rowspan="${isPrimary ? 3 : 2}" class="w-40 bg-sky-100 text-navy-900 font-extrabold">التاريخ</th>
+              <th rowspan="3" class="w-40 bg-sky-100 text-navy-900 font-extrabold">التاريخ</th>
               ${supervisors.map(sup => `<th class="px-2 py-2 font-extrabold">${sup.name}</th>`).join('')}
             </tr>
             <tr class="bg-slate-100 text-slate-800 font-bold text-xs">
               ${supervisors.map(sup => `<td class="px-2 py-1.5">${sup.role || ''}</td>`).join('')}
             </tr>
-            ${isPrimary ? `
-              <tr class="bg-amber-50/70 text-slate-900 font-extrabold text-xs">
-                ${supervisors.map(sup => `<td class="px-1.5 py-1">${sup.code || ''}</td>`).join('')}
-              </tr>
-            ` : ''}
+            <tr class="bg-amber-50/70 text-slate-900 font-extrabold text-xs">
+              ${supervisors.map(sup => `<td class="px-1.5 py-1">${sup.code || ''}</td>`).join('')}
+            </tr>
           </thead>
           <tbody>
       `;
@@ -1532,7 +1530,7 @@
         .join('\n');
 
       document.getElementById('masterPrepSupervisorsInput').value = appState.master.prepSupervisors
-        .map(s => `${s.name} | ${s.role}`)
+        .map(s => `${s.name} | ${s.role} | ${s.code || ''}`)
         .join('\n');
 
       document.getElementById('masterPrimarySchoolsInput').value = appState.master.primarySchools.join('\n');
@@ -1574,7 +1572,7 @@
             id: appState.master.prepSupervisors[idx]?.id || `s_${idx + 1}`,
             name: parts[0] || `موجه ${idx + 1}`,
             role: parts[1] || 'موجه  إعدادي',
-            code: ''
+            code: parts[2] || ''
           };
         });
       }
@@ -1986,7 +1984,7 @@
       rowNum++;
 
       const headerStartRow = rowNum;
-      const headerSpanRows = isPrimary ? 3 : 2;
+      const headerSpanRows = 3;
       merges.push(`A${headerStartRow}:A${headerStartRow + headerSpanRows - 1}`);
 
       let rNameCells = makeInlineCell(1, headerStartRow, 'التاريخ', 3);
@@ -2003,14 +2001,12 @@
       rowsXml.push(makeRow(rowNum, 28, rRoleCells));
       rowNum++;
 
-      if (isPrimary) {
-        let rCodeCells = makeInlineCell(1, rowNum, '', 3);
-        supervisors.forEach((sup, idx) => {
-          rCodeCells += makeInlineCell(idx + 2, rowNum, sup.code || '', 5);
-        });
-        rowsXml.push(makeRow(rowNum, 24, rCodeCells));
-        rowNum++;
-      }
+      let rCodeCells = makeInlineCell(1, rowNum, '', 3);
+      supervisors.forEach((sup, idx) => {
+        rCodeCells += makeInlineCell(idx + 2, rowNum, sup.code || '', 5);
+      });
+      rowsXml.push(makeRow(rowNum, 24, rCodeCells));
+      rowNum++;
 
       workdays.forEach(wd => {
         const entry = schedule[wd.iso] || { mergedBanner: null, mergedType: null, visits: {} };
